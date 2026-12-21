@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A phone ride companion for a three-day motorbike trip through hill country: it shows the next stop, roadside sights to look out for on the left or right, short detour ideas, and a simple route map drawn without map tiles. It also has a trip budget and an expense log. Dark, glanceable screens with large text, built to use as little battery as possible.">
 <meta name="theme-color" content="#0b1210">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
@@ -31,14 +32,14 @@ header h1{font-size:20px;flex:1}
 #days{display:flex;gap:6px}#days button{min-width:44px;padding:0 10px}
 #days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #gps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-block:0 10px;font-size:14px}
-#gps b{font-weight:700}
+#gps b{font-weight:700}#gps span{flex:1}#hdrLoc{min-height:36px;padding:0 12px;font-size:14px}
 </style>
 <header>
   <div class="wrap">
     <h1 id="title">Trip 2</h1>
     <div id="days" role="group" aria-label="Day"></div>
   </div>
-  <div class="wrap" id="gps"><b id="gpsMode">GPS</b><span id="gpsText" class="muted">Starting…</span></div>
+  <div class="wrap" id="gps"><b id="gpsMode">GPS</b><span id="gpsText" class="muted">Starting…</span><button id="hdrLoc" aria-label="Check my location now">Update</button></div>
 </header>
 
 <style>
@@ -60,15 +61,24 @@ ul.list li .t{flex:1}ul.list li .r{text-align:end;white-space:nowrap}
 details{border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-top:14px;background:var(--card)}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
 label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
+.alert{position:relative}.alert.dismissable{padding-right:60px}
+.alert button{background:var(--bg);color:var(--ink);border-color:var(--bg);font-size:16px;font-weight:700}
+.alert .x{position:absolute;top:10px;right:10px;width:42px;min-height:42px;padding:0}
+.chip{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:999px;font-size:15px;font-weight:700;border:1px solid var(--line)}
+.chip:empty{display:none}.chip.late{color:var(--warn);border-color:var(--warn)}.chip.ok{color:var(--ok);border-color:var(--ok)}
+#endEta{margin-top:10px;font-size:15px}#endEta:empty{display:none}
 </style>
 <main class="wrap">
 <section data-view="ride">
+  <div id="geoHelp"></div>
   <div id="alertBox"></div>
   <div class="next" id="nextCard">
     <div class="lbl">Next stop</div>
     <h2 id="nextName">–</h2>
     <div class="big"><span id="nextDist"></span><span id="nextEta"></span></div>
+    <div id="nextPlan" class="chip"></div>
     <div class="note" id="nextNote"></div>
+    <div class="muted" id="endEta"></div>
   </div>
   <h3>Coming up beside the road</h3>
   <ul class="list" id="soon"></ul>
@@ -80,22 +90,18 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 
   <details id="setBox">
     <summary>Location and battery settings</summary>
-    <label for="mode">Location mode</label>
+    <label for="mode">Location mode · saver checks GPS only as something gets close</label>
     <select id="mode">
-      <option value="saver">Saver: GPS only when something is close (recommended)</option>
-      <option value="live">Live: every 15 s (uses more battery)</option>
-      <option value="manual">Manual: I tap where I am (no GPS)</option>
+      <option value="saver">GPS saver (recommended)</option>
+      <option value="live">GPS live, every 15 s (more battery)</option>
     </select>
     <label for="speed">Average riding speed (km/h, two-up and loaded)</label>
     <input id="speed" type="number" inputmode="numeric" min="10" max="60" step="1">
-    <label for="here">I'm at (manual position)</label>
-    <div class="row"><select id="here"></select><button id="stepBtn" style="flex:0 0 auto">Next ▶</button></div>
     <div class="row" style="margin-top:12px">
       <button id="voiceBtn" aria-pressed="false">Voice alerts: off</button>
-      <button id="locBtn">Locate now</button>
+      <button id="wakeBtn" aria-pressed="false">Keep screen on: off</button>
     </div>
-    <p class="small muted">Alerts only work while this screen is on. With the screen off the app sleeps and uses no GPS. Wake the phone at stops, and it checks your position straight away.</p>
-    <p class="small muted" id="hostNote"></p>
+    <p class="small muted">Alerts only work while the screen is on. With the phone on the handlebar, turn on Keep screen on: the dark screen uses little power, and it lets go when you reach the night stop. With the screen off the app sleeps and uses no GPS, and it checks your position as soon as you wake the phone.</p>
   </details>
 </section>
 
@@ -317,7 +323,8 @@ const CATS = [["fuel","Fuel"],["food","Food"],["tickets","Tickets & entry"],["st
 let S = {budget:{}, exp:[], set:{mode:"saver", speed:30, voice:false}, alerted:{}, dayPick:null, explore:null, detour:null};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 S.set = Object.assign({mode:"saver", speed:30, voice:false}, S.set || {});
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, explore:S.explore, detour:S.detour})); } catch(e) {} }
+if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";   // Manual and train-clock modes are gone
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour})); } catch(e) {} }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -332,11 +339,12 @@ const kmTxt = km => km < 1 ? Math.round(km*1000/50)*50 + " m" : km.toFixed(km < 
 let pos = null;       // {xy, acc, t, heading, speed, src}
 let prev = null;      // previous fix, for heading
 let where = null;     // {s, d, b} on current day
-let gpsTimer = null, lastErr = "", geoBlocked = false;
+let gpsTimer = null, nextAt = 0, lastErr = "", geoState = "", checking = false, misses = 0;
 
 function curDay(){
-  if (S.dayPick) return TRIP.days[S.dayPick - 1];
   const today = localDate(new Date());
+  // A day picked by hand only counts for the date it was picked on
+  if (S.dayPick && S.dayPickDate === today && TRIP.days[S.dayPick - 1]) return TRIP.days[S.dayPick - 1];
   return TRIP.days.find(d => d.date === today) || TRIP.days[0];
 }
 function heading(){
@@ -350,49 +358,90 @@ function setPos(xy, acc, src, extra){
   where = locate(day, xy, where ? where.s : null);
   render(); checkAlerts();
 }
+/* At the last stop of the day: stop checking GPS until the phone is woken again */
+function isArrived(){
+  if (!where || !pos || S.set.mode === "replay") return false;
+  return !nextStop(curDay(), where.s) && where.d < 1.5;
+}
 
 function scheduleGps(){
-  clearTimeout(gpsTimer);
-  if (document.hidden || S.set.mode === "manual" || geoBlocked) { gpsText(); return; }
-  const day = curDay();
-  const ms = S.set.mode === "live" ? 15000 : saverDelay(day, where ? where.s : null, where ? where.d : 0, S.set.speed);
-  gpsTimer = setTimeout(getFix, ms);
-  gpsText(ms);
+  clearTimeout(gpsTimer); nextAt = 0;
+  setWake();
+  if (document.hidden || geoState || isArrived()) { gpsText(); return; }
+  const ms = S.set.mode === "live" ? 15000 : saverDelay(curDay(), where ? where.s : null, where ? where.d : 0, S.set.speed);
+  nextAt = Date.now() + ms;
+  gpsTimer = setTimeout(() => getFix(), ms);
+  gpsText();
 }
-function getFix(force){
-  if (!("geolocation" in navigator)) { geoBlocked = true; manualFallback("This browser has no location access."); return; }
+function getFix(force, quick){
+  if (S.set.mode === "replay") return;
+  if (!window.isSecureContext) { geoProblem("insecure"); return; }
+  if (!("geolocation" in navigator)) { geoProblem("nogeo"); return; }
+  clearTimeout(gpsTimer); nextAt = 0;
   const day = curDay();
   const near = where ? (day.pois.find(p => p.s > where.s + 0.05) || null) : null;
   const nearKm = near && where ? roadKm(day, where.s, near.s) : 99;
-  const high = force || S.set.mode === "live" || nearKm < 3 || !pos || (pos.acc || 9999) > 500;
+  const high = !quick && (force || S.set.mode === "live" || nearKm < 3 || !pos || (pos.acc || 9999) > 500);
+  checking = true; gpsText();
   navigator.geolocation.getCurrentPosition(p => {
-    lastErr = "";
-    setPos(P(p.coords.latitude, p.coords.longitude), p.coords.accuracy, "gps", {heading: p.coords.heading, speed: p.coords.speed});
+    checking = false;
+    if (S.set.mode === "replay") return;
+    lastErr = ""; misses = 0;
+    if (geoState) { geoState = ""; renderGeoHelp(); }
+    // The browser may hand back a remembered fix: keep its real age
+    const age = Date.now() - p.timestamp;
+    setPos(P(p.coords.latitude, p.coords.longitude), p.coords.accuracy, "gps", {heading: p.coords.heading, speed: p.coords.speed, t: age > 0 && age < 30000 ? p.timestamp : Date.now()});
     scheduleGps();
   }, e => {
-    if (e.code === 1) { geoBlocked = true; manualFallback("Location is blocked on this page."); return; }
-    lastErr = e.code === 3 ? "No GPS fix yet" : "Location unavailable";
-    gpsText(); clearTimeout(gpsTimer); gpsTimer = setTimeout(getFix, 60000);
-  }, {enableHighAccuracy: high, maximumAge: high ? 15000 : 120000, timeout: high ? 25000 : 15000});
+    checking = false;
+    if (S.set.mode === "replay") return;
+    if (e.code === 1) { geoProblem("denied"); return; }
+    if (geoState === "denied") { geoState = ""; renderGeoHelp(); }   // allowed now, just no fix yet
+    if (e.code === 3 && high) { getFix(false, true); return; }   // weak GPS (train carriage, trees): take a quick network fix
+    misses++;
+    if (e.code === 2 && misses >= 2) { geoProblem("off"); return; }
+    lastErr = (e.code === 3 ? "Weak signal" : "No location") + ", trying again in 1 min";
+    nextAt = Date.now() + 60000; gpsTimer = setTimeout(() => getFix(), 60000); gpsText();
+  }, {enableHighAccuracy: high, maximumAge: high ? 0 : 15000, timeout: high ? 20000 : 10000});
 }
-function manualFallback(msg){
-  $("hostNote").textContent = msg + " Inside Claude, pages can't read GPS. For live GPS, open your own hosted copy of this file (see the instructions in chat). Until then, tap “I'm at” to set where you are.";
-  if (S.set.mode !== "manual") { S.set.mode = "manual"; $("mode").value = "manual"; save(); }
-  $("setBox").open = true; gpsText(); render();
+const HELP = {
+  denied: ["Location is blocked for this page", "In Chrome, tap the icon to the left of the web address, then Permissions, Location, Allow. Check that Location is on in your phone's quick settings too. Then tap Try again."],
+  off: ["Your phone's location is off", "Swipe down from the top of the screen, turn on Location, then tap Try again."],
+  nogeo: ["This browser can't share location", "Open the link in Chrome."],
+  insecure: ["Open the https:// link", "Phones only share GPS with pages opened from an https:// address, not from a saved file."]
+};
+function geoProblem(kind){ geoState = kind; clearTimeout(gpsTimer); nextAt = 0; renderGeoHelp(); gpsText(); }
+function renderGeoHelp(){
+  const h = geoState && S.set.mode !== "replay" ? HELP[geoState] : null;
+  $("geoHelp").innerHTML = h ? `<div class="alert warn">${esc(h[0])}<small>${esc(h[1])}</small><div class="row" style="margin-top:12px"><button id="geoRetry">Try again</button></div></div>` : "";
 }
-function gpsText(ms){
+function gpsText(){
   const m = S.set.mode;
-  $("gpsMode").textContent = m === "saver" ? "Saver" : m === "live" ? "Live" : "Manual";
-  let t = "";
-  if (m === "manual" || geoBlocked) t = pos ? "Position set by hand" : "Tap “I'm at” in settings";
+  $("gpsMode").textContent = m === "replay" ? "Replay ×30" : m === "live" ? "GPS live" : "GPS saver";
+  let t;
+  if (m === "replay") t = "Fast-forward along the route";
+  else if (geoState) t = geoState === "denied" ? "Location blocked" : geoState === "off" ? "Phone location is off" : "No location";
+  else if (checking) t = pos ? "Checking…" : "Finding you…";
   else if (lastErr) t = lastErr;
   else if (pos) {
     const ago = Math.round((Date.now() - pos.t)/60000);
     t = "Fix " + (ago < 1 ? "just now" : ago + " min ago") + " · ±" + Math.round(pos.acc || 0) + " m";
-    if (ms) t += " · next check " + (ms < 60000 ? Math.round(ms/1000) + " s" : Math.round(ms/60000) + " min");
+    if (isArrived()) t += " · arrived, GPS paused";
+    else if (nextAt) { const ms = Math.max(0, nextAt - Date.now()); t += " · next check " + (ms < 60000 ? Math.max(1, Math.round(ms/1000)) + " s" : Math.round(ms/60000) + " min"); }
   } else t = "Finding you…";
-  if (where && where.d > 1) t += " · off route " + kmTxt(where.d);
+  if (where && where.d > 1 && m !== "replay") t += " · " + kmTxt(where.d) + " off route";
   $("gpsText").textContent = t;
+}
+/* Optional: keep the screen awake during the ride; released at the last stop */
+let wakeLock = null, wakeBusy = false;
+async function setWake(){
+  if (!("wakeLock" in navigator)) return;
+  const want = S.set.wake && !document.hidden && !isArrived();
+  try {
+    if (want && !wakeLock && !wakeBusy) { wakeBusy = true; wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
+    else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch(e) { wakeLock = null; }
+  wakeBusy = false;
 }
 
 /* ---------- Alerts ---------- */
@@ -401,20 +450,22 @@ function say(text){
   try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch(e) {}
 }
 function buzz(){ try { navigator.vibrate && navigator.vibrate([180, 90, 180]); } catch(e) {} }
-let banner = null; // {html, warn}
+let banner = null; // {html, pid, t}
+let replayMem = {};   // alerts already shown during a replay, kept apart from the real ride
 function checkAlerts(){
   if (!where || !pos) return;
-  const day = curDay(), h = heading();
+  const day = curDay(), h = heading(), today = localDate(new Date());
+  const mem = S.set.mode === "replay" ? replayMem : S.alerted;
   for (const p of day.pois) {
-    const today = localDate(new Date());
-    if (p.k === "detour" || S.alerted[p.id] === today) continue;
+    if (p.k === "detour" || mem[p.id] === today) continue;
     const along = roadKm(day, where.s, p.s), straight = dist(pos.xy, p.xy);
+    if (where.d > 1.5 && straight > 0.25) continue;   // too far from the route to say what's beside it
     if ((along > -0.05 && along < 1.0) || straight < 0.25) {
-      S.alerted[p.id] = today; save();
+      mem[p.id] = today; if (mem === S.alerted) save();
       const side = sideOf(h, pos.xy, p.xy);
       if (side === "behind you") continue;
       const head = (side === "right here" ? "Here: " : side === "ahead" ? "Ahead: " : "Look " + side.replace("on your ", "") + ": ") + p.name;
-      banner = {html: esc(head) + "<small>" + esc(kmTxt(straight)) + " · " + esc(p.note) + "</small>", warn:false};
+      banner = {html: esc(head) + "<small>" + esc(kmTxt(straight)) + " · " + esc(p.note) + "</small>", pid: p.id, t: Date.now()};
       say(head + ". " + p.note); buzz(); renderAlert(); break;
     }
   }
@@ -425,7 +476,6 @@ function renderDays(){
   const d = curDay();
   $("days").innerHTML = TRIP.days.map(x => `<button data-day="${x.n}" aria-pressed="${x.n === d.n}">D${x.n}</button>`).join("");
   $("title").textContent = d.title;
-  $("here").innerHTML = '<option value="">– choose –</option>' + d.pois.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
 }
 function deadlineWarn(day, s){
   const isToday = localDate(new Date()) === day.date; if (!isToday) return null;
@@ -454,7 +504,11 @@ function renderAlert(){
     html += `<div class="alert ${over ? "warn" : ""}">Detour: ${esc(S.detour.name)}<small>${used} of ${S.detour.mins} min used${over ? ", head back to the route now" : ""} · <button id="endDetour" style="min-height:36px;margin-top:6px">Back on route</button></small></div>`;
   }
   if (s != null) { const w = deadlineWarn(day, s); if (w) html += `<div class="alert warn">${w}</div>`; }
-  if (banner) html += `<div class="alert ${banner.warn ? "warn" : ""}">${banner.html}</div>`;
+  if (banner) {
+    const bp = day.pois.find(p => p.id === banner.pid);
+    if ((bp && s != null && s > bp.s + 0.4) || (S.set.mode !== "replay" && Date.now() - banner.t > 360000)) banner = null;
+  }
+  if (banner) html += `<div class="alert dismissable">${banner.html}<button class="x" id="bannerX" aria-label="Dismiss">✕</button></div>`;
   $("alertBox").innerHTML = html;
 }
 function render(){
@@ -462,19 +516,27 @@ function render(){
   renderAlert();
   // Next stop
   const ns = s != null ? nextStop(day, s) : day.pois.find(p => p.k === "stop");
-  if (!ns) { $("nextName").textContent = "You've arrived"; $("nextDist").textContent = ""; $("nextEta").textContent = ""; $("nextNote").textContent = day.pois[day.pois.length-1].note; }
+  const live = localDate(new Date()) === day.date && S.set.mode !== "replay";
+  const off = where && where.d > 3 && S.set.mode !== "replay";
+  const dur = m => { m = Math.round(m); return m < 60 ? m + " min" : Math.floor(m/60) + " h " + (m % 60) + " min"; };
+  const stops = day.pois.filter(p => p.k === "stop"), last = stops[stops.length - 1];
+  let chip = ["", ""], endTxt = "";
+  if (!ns) { $("nextName").textContent = "You've arrived"; $("nextDist").textContent = ""; $("nextEta").textContent = ""; $("nextNote").textContent = last.note; }
   else {
     $("nextName").textContent = ns.name;
-    if (s != null) {
+    if (s != null && off) { $("nextDist").textContent = "Route ≈ " + kmTxt(where.d) + " away"; $("nextEta").textContent = ""; }
+    else if (s != null) {
       const km = roadKm(day, s, ns.s), mins = minutes(day, s, ns.s, sp);
-      $("nextDist").textContent = "≈ " + kmTxt(km);
-      const today = localDate(new Date()) === day.date;
-      let eta = mins < 60 ? Math.round(mins) + " min" : Math.floor(mins/60) + " h " + Math.round(mins % 60) + " min";
-      if (today) { const at = nowMin() + mins, late = Math.round(at - hhmm(ns.plan)); eta += " · " + (late > 10 ? late + " min behind plan" : late < -10 ? (-late) + " min early" : "on plan"); }
-      $("nextEta").textContent = eta;
+      $("nextDist").textContent = kmTxt(km); $("nextEta").textContent = dur(mins);
+      if (live && ns.plan) { const late = Math.round(nowMin() + mins - hhmm(ns.plan)); chip = late > 10 ? [dur(late) + " late", "late"] : late < -10 ? [dur(-late) + " early", "ok"] : ["On plan", "ok"]; }
+      if (live && last !== ns) {
+        const eta = nowMin() + minutes(day, s, last.s, sp) + stops.filter(p => p.s > s + 0.15 && p !== last).reduce((a, p) => a + (p.stay || 0), 0);
+        endTxt = "Reach " + last.name + " about " + clock(eta);
+      }
     } else { $("nextDist").textContent = "Plan " + clock(hhmm(ns.plan)); $("nextEta").textContent = ""; }
     $("nextNote").textContent = (ns.stay ? "Stop about " + ns.stay + " min. " : "") + ns.note;
   }
+  $("nextPlan").textContent = chip[0]; $("nextPlan").className = "chip " + chip[1]; $("endEta").textContent = endTxt;
   // Coming up
   const h = heading();
   const soon = s != null ? ahead(day, s, ["sight","stop"], 15).slice(0, 5) : day.pois.filter(p => p.k !== "detour").slice(0, 5);
@@ -560,7 +622,7 @@ function money(){
     if (!sp && !b) return "";
     return `<div class="cat"><span>${c[1]}</span><span>${lkr(sp)}${b ? " / " + lkr(b) : ""}</span></div><div class="bar"><i class="${b && sp > b ? "over" : ""}" style="width:${b ? Math.min(100, sp / b * 100) : 100}%"></i></div>`;
   }).join("");
-  const byDay = [1,2,3].map(n => S.exp.filter(e => e.day === n).reduce((a, e) => a + e.amt, 0));
+  const byDay = TRIP.days.map(x => x.n).map(n => S.exp.filter(e => e.day === n).reduce((a, e) => a + e.amt, 0));
   $("expList").innerHTML = S.exp.length ? S.exp.slice().reverse().map(e => {
     const d = new Date(e.t), cat = (CATS.find(c => c[0] === e.cat) || ["", "Other"])[1];
     return `<li><div class="t"><b>${esc(lkr(e.amt))}</b> · ${esc(cat)}<div class="small muted">Day ${e.day} · ${esc(clock(d.getHours()*60 + d.getMinutes()))}${e.note ? " · " + esc(e.note) : ""}</div></div><div class="r"><button data-del="${e.id}">${S.delArm === e.id ? "Delete?" : "✕"}</button></div></li>`;
@@ -583,15 +645,16 @@ function show(){
 /* ---------- Events ---------- */
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.day) { S.dayPick = +b.dataset.day; S.alerted = {}; where = pos ? locate(curDay(), pos.xy) : null; banner = null; save(); renderDays(); render(); }
+  if (b.dataset.day) { S.dayPick = +b.dataset.day; S.dayPickDate = localDate(new Date()); S.alerted = {}; where = pos ? locate(curDay(), pos.xy) : null; banner = null; save(); renderDays(); render(); scheduleGps(); }
   else if (b.dataset.z) { zoom = b.dataset.z; document.querySelectorAll("#mapBtns button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawMap(); }
   else if (b.dataset.detour) { const p = curDay().pois.find(x => x.id === b.dataset.detour); S.detour = {name: p.name, t: Date.now(), mins: +b.dataset.mins}; save(); renderAlert(); window.scrollTo(0, 0); }
   else if (b.id === "endDetour") { S.detour = null; save(); renderAlert(); }
-  else if (b.id === "explore") { S.explore = {t: Date.now(), xy: pos ? pos.xy : (where ? locateXY(curDay(), where.s) : curDay().pts[0])}; save(); renderAlert(); if (S.set.mode !== "manual") getFix(true); window.scrollTo(0, 0); }
+  else if (b.id === "explore") { S.explore = {t: Date.now(), xy: pos ? pos.xy : (where ? locateXY(curDay(), where.s) : curDay().pts[0])}; save(); renderAlert(); getFix(true); window.scrollTo(0, 0); }
   else if (b.id === "endExplore") { S.explore = null; save(); renderAlert(); }
+  else if (b.id === "bannerX") { banner = null; renderAlert(); }
+  else if (b.id === "hdrLoc" || b.id === "geoRetry") { getFix(true); }
   else if (b.id === "voiceBtn") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) { try { speechSynthesis.speak(new SpeechSynthesisUtterance("Voice alerts on")); } catch(err) {} } }
-  else if (b.id === "locBtn") { if (S.set.mode === "manual") { S.set.mode = "saver"; $("mode").value = "saver"; geoBlocked = false; save(); } getFix(true); }
-  else if (b.id === "stepBtn") { const day = curDay(), cur = where ? where.s : -1, nx = day.pois.find(p => p.s > cur + 0.05); if (nx) { $("here").value = nx.id; manualAt(nx); } }
+  else if (b.id === "wakeBtn") { S.set.wake = !S.set.wake; save(); wakeLabel(); setWake(); }
   else if (b.dataset.del) { if (S.delArm === b.dataset.del) { S.exp = S.exp.filter(x => x.id !== b.dataset.del); S.delArm = null; save(); } else S.delArm = b.dataset.del; money(); }
   else if (b.id === "copyBtn") {
     const t = csv(), out = $("copyOut");
@@ -599,9 +662,7 @@ document.addEventListener("click", e => {
     try { navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy log (CSV)", 2000); }, () => { out.select(); }); } catch(err) { out.select(); }
   }
 });
-function manualAt(p){ S.set.mode = "manual"; $("mode").value = "manual"; save(); setPos(p.xy, 0, "manual"); gpsText(); }
-$("here").addEventListener("change", e => { const p = curDay().pois.find(x => x.id === e.target.value); if (p) manualAt(p); });
-$("mode").addEventListener("change", e => { S.set.mode = e.target.value; if (S.set.mode !== "manual") geoBlocked = false; save(); if (S.set.mode === "manual") { clearTimeout(gpsTimer); gpsText(); } else getFix(true); });
+$("mode").addEventListener("change", e => { S.set.mode = e.target.value; save(); getFix(true); });
 $("speed").addEventListener("change", e => { const v = Math.max(10, Math.min(60, +e.target.value || 30)); S.set.speed = v; e.target.value = v; save(); render(); });
 $("budFields").addEventListener("input", e => { const k = e.target.dataset.bud; if (!k) return; S.budget[k] = e.target.value === "" ? "" : Math.max(0, +e.target.value); save(); money(); });
 $("expForm").addEventListener("submit", e => {
@@ -611,16 +672,30 @@ $("expForm").addEventListener("submit", e => {
   save(); $("exp-amount").value = ""; $("exp-note").value = ""; money();
 });
 function voiceLabel(){ const b = $("voiceBtn"); b.textContent = "Voice alerts: " + (S.set.voice ? "on" : "off"); b.setAttribute("aria-pressed", S.set.voice); }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(gpsTimer); try { speechSynthesis.cancel(); } catch(e) {} } else if (S.set.mode !== "manual" && !geoBlocked) getFix(true); });
+function wakeLabel(){ const b = $("wakeBtn"), ok = "wakeLock" in navigator; b.textContent = ok ? "Keep screen on: " + (S.set.wake ? "on" : "off") : "Keep screen on: not supported"; b.setAttribute("aria-pressed", !!S.set.wake); b.disabled = !ok; }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { clearTimeout(gpsTimer); nextAt = 0; try { speechSynthesis.cancel(); } catch(e) {} return; }
+  setWake();
+  getFix(true);   // also retries straight after you allow location in settings
+});
 addEventListener("hashchange", show);
 addEventListener("claude:export", e => e.detail.setRows("#expList", S.exp.map(x => ({"Date": localDate(new Date(x.t)), "Day": x.day, "Category": x.cat, "Amount (LKR)": x.amt, "Note": x.note || ""}))));
 new ResizeObserver(() => { if ($("mapView").classList.contains("on")) drawMap(); }).observe($("mapSvg"));
 
 /* ---------- Start ---------- */
-$("mode").value = S.set.mode; $("speed").value = S.set.speed; voiceLabel();
+$("mode").value = S.set.mode; $("speed").value = S.set.speed; voiceLabel(); wakeLabel();
 renderDays(); renderMoney(); show(); render();
-if (S.set.mode === "manual") gpsText(); else getFix(true);
-if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e) {} }
+getFix(true); setWake();
+// When location is allowed in settings, carry on without a tap
+try { navigator.permissions.query({name: "geolocation"}).then(st => { st.onchange = () => { if (st.state !== "denied" && geoState) getFix(true); }; }, () => {}); } catch(e) {}
+// Keep "Fix 3 min ago" and the detour timers honest while the screen is on
+setInterval(() => { if (!document.hidden) { gpsText(); renderAlert(); } }, 60000);
+if ("serviceWorker" in navigator) { try {
+  // When an update is installed, reload once so the new version shows straight away
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+} catch(e) {} }
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#exp-amount,#exp-cat,#exp-note').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
