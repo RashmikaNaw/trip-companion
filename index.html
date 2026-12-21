@@ -67,7 +67,7 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 .alert .x{position:absolute;top:10px;right:10px;width:42px;min-height:42px;padding:0}
 .chip{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:999px;font-size:15px;font-weight:700;border:1px solid var(--line)}
 .chip:empty{display:none}.chip.late{color:var(--warn);border-color:var(--warn)}.chip.ok{color:var(--ok);border-color:var(--ok)}
-#endEta{margin-top:10px;font-size:15px}#endEta:empty{display:none}
+#endEta{margin-top:10px;font-size:15px}#endEta:empty,#fatTxt:empty{display:none}#fatTxt{margin-top:4px}
 .cta{width:100%;min-height:58px;background:var(--d2);color:#2a1d05;border-color:var(--d2);font-weight:700;font-size:19px}
 #rideBox{margin-bottom:14px}
 #pocket{position:fixed;inset:0;background:#000;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:0 24px;touch-action:manipulation;user-select:none}
@@ -85,6 +85,7 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     <div id="nextPlan" class="chip"></div>
     <div class="note" id="nextNote"></div>
     <div class="muted" id="endEta"></div>
+    <div class="muted small" id="fatTxt"></div>
   </div>
   <h3>Coming up beside the road</h3>
   <ul class="list" id="soon"></ul>
@@ -327,7 +328,7 @@ function hhmm(str){ var p = str.split(":"); return (+p[0])*60 + (+p[1]); }
 var GUIDE = {"1": {"brief": "Good morning! Day 1: about 83 kilometres to Nawalapitiya, with waterfalls most of the way. It's a Poya day, so expect pilgrims and closed shops. Headlight on. Let's go.", "end": "About 20 minutes to the guest house. Nearly there.", "lines": {"Polgahawela Railway Station": {"say": "We're off! Full tank, headlight on, sense of adventure switched on."}, "Kegalle": {"leave": "From Kegalle, follow the signs for Bulathkohupitiya, the A21."}, "Bulathkohupitiya": {"leave": "Next, the Dedugala road. It's the left turn in town. Waterfalls ahead, lots of them."}, "Nalagana Ella": {"say": "Nalagana Ella just ahead. Breakfast stop! It's about 300 metres' walk from the road."}, "Palampitiya viewpoint": {"say": "Palampitiya viewpoint, on a hairpin. Snack time with a view. Stay behind the rail; gravity is undefeated."}, "Nawalapitiya town": {"leave": "Leave town on the Gampola road, then keep right for Harangala. Bed is close."}, "Vilaniya Guest House": {"say": "Vilaniya Guest House. That's Day 1 done! Lunch in the garden, well earned."}}, "junctions": [[7.23086, 80.35068, 46, 120, [345], "T-junction ahead. Turn right, staying on the road to Bulathkohupitiya.", "Turn right here."], [7.19961, 80.36074, 195, 150, [135], "The road splits into two lefts. Take the gentler one, the main road to Bulathkohupitiya.", "Gentle left, main road."], [7.17413, 80.36192, 205, 135, [285], "T-junction ahead. Turn left for Bulathkohupitiya.", "Turn left here."], [7.10406, 80.33564, 195, 135, [225], "In Bulathkohupitiya, turn left onto the Dedugala road, then keep right. Straight on goes to Karawanella.", "Left for Dedugala."], [7.08164, 80.46898, 63, 90, [15, 150], "Four-way junction at Dolosbage. Keep slightly right on the main road. Not the left, and not the sharp right.", "Slight right, main road."], [7.07929, 80.4787, 63, 345, [135], "The main road swings left here. Go left, not right.", "Left here."], [7.08431, 80.50496, 137, 165, [105], "The road forks. Keep right.", "Keep right."], [7.08243, 80.5205, 123, 225, [90], "Turn right for Nawalapitiya. Straight on goes to Gampola.", "Right for Nawalapitiya."], [7.07416, 80.53412, 32, 60, [45], "Fork ahead. Keep right, into Nawalapitiya.", "Keep right."], [7.05919, 80.53797, 40, 60, [45], "Keep right onto the Harangala road for the guest house. Left stays on the Gampola road.", "Keep right."]]}, "2": {"brief": "Morning! Day 2 is the big one: about 123 kilometres, and the Horton Plains counter closes at 4. Breakfast at Kadiyanlena. Keep the raincoats where you can reach them.", "end": "About 20 minutes to Rahangala Edge. Warm layers are calling.", "lines": {"Vilaniya Guest House": {"leaveBy": "06:45", "leave": "Head for Nawalapitiya, then bear left onto the Dimbula road. Breakfast at Kadiyanlena."}, "Kadiyanlena Falls": {"say": "Kadiyanlena Falls coming up. Breakfast time. Check the water before you bathe; waterfalls don't do refunds."}, "Nuwara Eliya town": {"say": "Nuwara Eliya. Last fuel before Horton Plains, so fill up. Buy lunch and snacks too.", "leave": "From town, take the Badulla road to Lake Gregory."}, "Lake Gregory": {"leave": "Moon Plains next. Follow the signs; it's up behind the lake."}, "Moon Plains (Mini World's End)": {"leaveBy": "13:45", "leave": "Back down to the Badulla road, then on towards Ambewela."}, "Horton Plains · Pattipola entrance": {"say": "Horton Plains entrance. Two entry tickets and one for the bike. The counter closes at 4."}, "Ohiya": {"say": "Ohiya. Steep descent from here. Watch for sambar deer; they don't use indicators."}, "Rahangala Edge": {"say": "Rahangala Edge. Day 2 done, and what a day! It gets cold tonight, so warm layers on. Re-lube the chain."}}, "junctions": [[7.05499, 80.53443, 203, 165, [210], "Bear left onto the Dimbula road, towards Kadiyanlena. Straight on goes back into town.", "Bear left."], [7.04507, 80.53948, 126, 90, [120], "The Dimbula road bends left. Don't carry straight on.", "Bend left."], [7.016, 80.58693, 25, 105, [330], "Keep right on the main road.", "Keep right."], [7.01499, 80.59451, 35, 120, [330], "T-junction ahead. Turn right.", "Turn right."], [6.98818, 80.60184, 300, 255, [330], "Bear left. The road to the right isn't ours.", "Bear left."], [6.96999, 80.60848, 216, 195, [225], "Fork ahead. Keep left.", "Keep left."], [6.96423, 80.6092, 139, 135, [150], "Another fork. Keep left again.", "Keep left."], [6.96422, 80.62008, 97, 195, [15, 120, 255], "Five roads meet here. Take the sharp right, still the Dimbula road. Not the gentle right.", "Sharp right."], [6.94753, 80.63001, 161, 105, [285], "At the main road, the A7, turn left for Talawakele. Right goes to Hatton.", "Left on the A7."], [6.93824, 80.66147, 190, 194, [109], "In Talawakele, stay on the A7 towards Nuwara Eliya. Ignore the Kotmale road.", "Stay on the A7."], [6.92519, 80.68804, 74, 105, [45], "Fork ahead. Keep right on the A7.", "Keep right."], [6.92835, 80.6942, 75, 15, [135], "T-junction. Turn left, staying on the A7.", "Turn left."], [6.93624, 80.69525, 357, 15, [345], "Fork ahead. Keep right on the A7.", "Keep right."], [6.93123, 80.7152, 61, 105, [0], "Bear right on the A7, not left.", "Bear right."], [6.93038, 80.71792, 95, 75, [105], "Fork. Take the left, the Radella shortcut to Nuwara Eliya. Straight on through Nanu Oya works too, it's just longer.", "Left for the shortcut.", 1], [6.94845, 80.7706, 88, 45, [120], "Bear left into Nuwara Eliya.", "Bear left."], [6.96074, 80.76926, 2, 285, [105], "T-junction with the A5. Turn left into town for fuel. Lake Gregory is to the right; we'll come back to it.", "Left into town."], [6.96775, 80.76754, 177, 105, [255], "At the roundabout, take the Badulla road, the A5, towards Lake Gregory.", "Badulla road."], [6.94645, 80.79121, 172, 150, [180], "Bear left, staying on the A5.", "Bear left."], [6.92061, 80.82899, 192, 165, [180], "Keep left on the A5.", "Keep left."], [6.91686, 80.83131, 142, 180, [165], "Fork ahead. Take the right-hand road to Ambewela and Horton Plains. The left one carries on to Welimada.", "Right for Ambewela."], [6.87817, 80.81367, 299, 210, [315], "Turn left for Pattipola. Straight on isn't ours.", "Left for Pattipola."], [6.80226, 80.80748, 180, 195, [270], "At Farr Inn, keep straight for Ohiya. The right turn is the visitor centre car park.", "Straight for Ohiya."]]}, "3": {"brief": "Merry Christmas! Last day: about 162 kilometres home. It's the wettest day, so raincoats on from the start, and fill up in Welimada.", "end": "About 20 minutes to Kurunegala. Home stretch!", "lines": {"Rahangala Edge": {"say": "Last day! Raincoats on from the start."}, "Welimada": {"leave": "Leave Welimada on the A5, signposted Nuwara Eliya. Not the Bandarawela road."}, "Nuwara Eliya": {"leave": "Leave town on the Kandy road, the A5. It's downhill for a long while, so use the engine brake."}, "Ramboda Falls": {"say": "Ramboda Falls. Breakfast with a view, on Christmas Day no less."}, "Gampola": {"leave": "Leaving Gampola: follow the signs for Kandy, the A5. Not Nawalapitiya; we've done that one."}, "Kandy": {"say": "Kandy. Welcome to the one-way maze. Follow the signs for Katugastota and Kurunegala; I'll speak up again at Katugastota."}, "Kurunegala": {"say": "Kurunegala! You're home. Three days, about 370 kilometres, and zero wrong turns. Well, almost."}}, "junctions": [[6.8315, 80.89662, 66, 345, [150], "T-junction ahead. Turn left for Welimada.", "Left for Welimada."], [6.8691, 80.91955, 12, 330, [30], "Fork ahead. Keep left for Welimada.", "Keep left."], [6.90394, 80.91257, 329, 225, [30], "T-junction with the A5. Turn left into Welimada.", "Turn left."], [6.90862, 80.83772, 313, 0, [270], "Keep right on the A5.", "Keep right."], [6.92648, 80.82485, 36, 15, [60], "Keep left on the A5.", "Keep left."], [6.93423, 80.80579, 310, 330, [300], "Fork ahead. Keep right on the A5.", "Keep right."], [6.94629, 80.79209, 2, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [6.95633, 80.77711, 272, 315, [210], "Keep right on the A5, past Lake Gregory.", "Keep right."], [6.96757, 80.76754, 0, 285, [90], "At the roundabout, take the Kandy road, the A5.", "Kandy road."], [6.97127, 80.76704, 345, 330, [0], "Keep left at the fork, still the A5 to Kandy.", "Keep left."], [7.12321, 80.59908, 1, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [7.13096, 80.59044, 236, 270, [210], "Keep right on the A5.", "Keep right."], [7.16302, 80.57285, 329, 210, [15], "T-junction in Gampola. Turn left.", "Turn left."], [7.16677, 80.57227, 23, 0, [300], "At the roundabout, follow the Kandy road, the A5.", "Kandy road."], [7.18205, 80.5829, 351, 45, [300], "Keep right on the Kandy road.", "Keep right."], [7.26412, 80.59294, 355, 90, [0], "At Peradeniya junction, turn right onto the A1 for Kandy.", "Right for Kandy."], [7.32221, 80.62496, 286, 270, [315], "At Katugastota, keep left onto the Galagedara road, the A10, for Kurunegala. Right is the A9 to Matale.", "Keep left for Kurunegala."]]}};
 function prepGuide(day){
   var g = GUIDE[day.n] || {};
-  day.brief = g.brief || ""; day.endLine = g.end || ""; day.noBreaks = !!g.noBreaks;
+  day.brief = g.brief || ""; day.endLine = g.end || ""; day.noBreaks = !!g.noBreaks; day.fatigue = g.fatigue || "";
   day.pois.forEach(function(p){ var x = (g.lines || {})[p.name]; if (x) { p.say = x.say; p.leave = x.leave; p.leaveBy = x.leaveBy; } });
   day.junctions = (g.junctions || []).map(function(j, i){
     var xy = P(j[0], j[1]);
@@ -347,8 +348,9 @@ let S = {budget:{}, exp:[], set:{mode:"saver", speed:30, voice:false}, alerted:{
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 S.set = Object.assign({mode:"saver", speed:30, voice:false}, S.set || {});
 if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";
-if (!S.set.guide) { S.set.guide = 1; S.set.voice = true; S.set.jokes = true; }   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour})); } catch(e) {} }
+if (!S.set.guide) { S.set.guide = 1; S.set.voice = true; S.set.jokes = true; }
+if (S.fat && S.fat.d !== localDate(new Date())) S.fat = null;   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour, fat:S.fat})); } catch(e) {} }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -384,7 +386,7 @@ function setPos(xy, acc, src, extra){
   const day = curDay();
   where = locate(day, xy, where ? where.s : null);
   if (pocket && !peeking) pocketText(); else render();
-  checkAlerts(); checkJunctions(); checkReminders();
+  trackMotion(); checkAlerts(); checkJunctions(); checkReminders();
   if (catchUp) { catchUp = false; catchUpLine(); }
 }
 /* At the last stop of the day: stop checking GPS until the phone is woken again */
@@ -401,11 +403,11 @@ function scheduleGps(){
   const ja = junctionAhead();
   if (watchRest && pos && dist(watchRest, pos.xy) > 0.06) watchRest = null;
   if (watchId != null && Date.now() - watchT0 > 360000 && !((pos && pos.speed) > 1.5)) { watchRest = pos ? pos.xy : null; stopWatch(); }   // parked near a junction
-  if ((S.set.mode === "live" || (ja && ja.km < 1.2)) && !watchRest) { startWatch(); gpsText(); return; }
+  if ((S.set.mode === "live" || (ja && ja.km < 0.8)) && !watchRest) { startWatch(); gpsText(); return; }
   stopWatch();
   let ms = saverDelay(curDay(), where ? where.s : null, where ? where.d : 0, S.set.speed);
   if (watchRest) ms = 45000;
-  else if (ja) ms = Math.min(ms, Math.max(15000, (ja.km - 1.0) / Math.max(S.set.speed, 10) * 3600000 * 0.8));
+  else if (ja) ms = Math.min(ms, Math.max(15000, (ja.km - 0.8) / Math.max(S.set.speed, 10) * 3600000 * 0.8));
   nextAt = Date.now() + ms;
   gpsTimer = setTimeout(() => getFix(), ms);
   gpsText();
@@ -576,6 +578,7 @@ function render(){
     $("nextNote").textContent = (ns.stay ? "Stop about " + ns.stay + " min. " : "") + ns.note;
   }
   $("nextPlan").textContent = chip[0]; $("nextPlan").className = "chip " + chip[1]; $("endEta").textContent = endTxt;
+  { const f = fat(), m = Math.floor(f.m / 60000); $("fatTxt").textContent = (live || S.set.mode === "replay") && where && !isArrived() && m >= 1 ? m + " min on the move since your last break · break at 50" : ""; }
   // Coming up
   const h = heading();
   const soon = s != null ? ahead(day, s, ["sight","stop"], 15).slice(0, 5) : day.pois.filter(p => p.k !== "detour").slice(0, 5);
@@ -788,7 +791,7 @@ function announce(title, text, o){
   if (pocket) pocketText();
 }
 
-/* Tricky junctions: a short GPS watch from about 1.2 km out, a call at about 200 m and one at the junction */
+/* Tricky junctions: a short GPS watch from about 800 m out, a call at about 200 m and one at the junction */
 let jmem = {}, jmemReplay = {}, watchId = null, watchT0 = 0, watchRest = null;
 function jstate(j){ const m = S.set.mode === "replay" ? jmemReplay : jmem, k = localDate(new Date()) + j.id; return m[k] || (m[k] = {minD: 1e9}); }
 function junctionAhead(){
@@ -843,13 +846,47 @@ function startWatch(){
 function stopWatch(){ if (watchId != null) { try { navigator.geolocation.clearWatch(watchId); } catch(e) {} watchId = null; } }
 
 /* Reminders: leave-by times, the 4 PM counter, sunset, nearly there, breaks, battery */
-let restT = Date.now();
+
+/* Fatigue breaks: count time in motion only. Standing still for 5 minutes counts as a break. */
+const BREAK_MS = 50 * 60000, REST_MS = 5 * 60000;
+let fatR = null, fatSaved = 0;   // a replay keeps its own count
+function fat(){
+  if (S.set.mode === "replay") return fatR || (fatR = {m: 0});
+  const t = localDate(new Date());
+  if (!S.fat || S.fat.d !== t) S.fat = {m: 0, d: t};
+  return S.fat;
+}
+function trackMotion(){
+  if (!pos) return;
+  const f = fat(), now = Date.now(), k = S.set.mode === "replay" ? 30 : 1;
+  if (!f.a) { f.a = pos.xy; f.t = now; f.s = where ? where.s : 0; return; }
+  const D = dist(f.a, pos.xy), dt = (now - f.t) * k;
+  if (D > Math.max(0.05, (pos.acc || 0) / 1000 * 1.5)) {   // really moved, not GPS wobble
+    const road = Math.max(D * 1.1, where ? Math.abs(roadKm(curDay(), f.s, where.s)) : 0);   // km along the winding road
+    const v = road / (dt / 3600000);
+    // Short gap and clearly moving: all of it was riding. Long gap: count what the distance takes at a normal pace.
+    const add = dt <= 15 * 60000 && v >= 8 ? dt : Math.min(dt, road / Math.max(S.set.speed, 10) * 3600000);
+    if (dt > 15 * 60000 && dt - add >= 10 * 60000) f.m = 0;      // time to spare in a long gap: there was a break in it
+    f.m += add; f.a = pos.xy; f.t = now; f.s = where ? where.s : f.s;
+  } else if (dt >= REST_MS) f.m = 0;                              // stood still 5 minutes: that's a break
+  if (f !== fatR && now - fatSaved > 30000) { fatSaved = now; save(); }
+}
+function checkFatigue(day){
+  const f = fat(); if (f.m < BREAK_MS || isArrived()) return;
+  f.m = 0; if (f !== fatR) save();
+  const s = where.s, ns = nextStop(day, s), soon = ns && (ns.stay || 0) >= 10 ? Math.round(minutes(day, s, ns.s, S.set.speed)) : 99;
+  let t;
+  if (day.fatigue) t = day.fatigue;
+  else if (soon <= 10) t = "That's 50 minutes on the move. Your break is coming up at " + ns.name + ", about " + Math.max(1, soon) + " minutes away. Take it there.";
+  else t = "That's 50 minutes on the move. Time for a fatigue break: pull over somewhere safe, stretch, and drink some water. Five minutes does it." + (S.set.jokes ? " Your back will thank you." : "");
+  announce("Fatigue break", t, {card: soon <= 10 && !day.fatigue ? "Break at " + ns.name + ", about " + Math.max(1, soon) + " min away" : "50 min on the move. Pull over safely for 5 minutes."});
+}
 function checkReminders(){
   if (!where || !pos) return;
   const day = curDay(), live = localDate(new Date()) === day.date && S.set.mode !== "replay";
   const n = nowMin(), s = where.s, sp = S.set.speed;
   const stops = day.pois.filter(p => p.k === "stop"), last = stops[stops.length - 1];
-  if (stops.some(p => dist(pos.xy, p.xy) < 0.4)) restT = Date.now();
+  if (live || S.set.mode === "replay") checkFatigue(day);
   if (!live || isArrived()) return;
   for (const p of stops) if (p.leaveBy && dist(pos.xy, p.xy) < 0.6) {
     const t = hhmm(p.leaveBy);
@@ -862,7 +899,6 @@ function checkReminders(){
   if (day.endLine && toEnd <= 20 && toEnd > 4 && once("end20")) announce("Nearly there", day.endLine);
   const sun = hhmm(TRIP.sunset);
   if (!day.noBreaks && n >= sun - 45 && n < sun && once("sunset")) announce("Sunset soon", "Sunset in about " + Math.round(sun - n) + " minutes, and we're still about " + Math.round(roadKm(day, s, last.s)) + " kilometres from " + last.name + ". Lights on, and no more detours.");
-  if (!day.noBreaks && Date.now() - restT > 80 * 60000 && (pos.speed || 0) < 30 && once("brk" + Math.floor(Date.now() / (80 * 60000)))) announce("Break time", "You've been riding for over an hour. Stretch, sip some water" + (S.set.jokes ? ", and maybe admire a tea bush." : "."));
 }
 try { navigator.getBattery && navigator.getBattery().then(b => {
   const chk = () => { if (b.charging) return; const pct = Math.round(b.level * 100);

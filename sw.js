@@ -1,6 +1,6 @@
 // Works with no signal. Pages: the fresh copy when the network answers within 4 s, otherwise the saved copy.
 // Other files: the saved copy. Change CACHE on each release so phones pick up the update.
-const CACHE = "trip2-v3";
+const CACHE = "trip2-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
