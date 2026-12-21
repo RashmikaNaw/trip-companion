@@ -2,6 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* Safety net. Opening the page with ?fresh drops a stuck offline copy and saved settings (expenses and budget are kept).
+   Any crash shows on screen with a reset link, so it can be reported. */
+(function(){
+  if (/[?&]fresh\b/.test(location.search)) {
+    var go = function(){ location.replace(location.pathname + "#ride"); }, jobs = [];
+    try { var o = JSON.parse(localStorage.getItem("trip2.v1") || "{}"); localStorage.setItem("trip2.v1", JSON.stringify({exp: o.exp || [], budget: o.budget || {}})); } catch(e) { try { localStorage.removeItem("trip2.v1"); } catch(e2) {} }
+    try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.filter(function(r){ return r.scope.indexOf("/trip-companion/") >= 0; }).map(function(r){ return r.unregister(); })); })); } catch(e) {}
+    try { if (window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^trip2-/.test(k); }).map(function(k){ return caches.delete(k); })); })); } catch(e) {}
+    Promise.all(jobs).then(go, go); setTimeout(go, 4000);
+    return;
+  }
+  function show(msg){
+    var b = document.getElementById("errBar");
+    if (!b) { b = document.createElement("div"); b.id = "errBar"; b.style.cssText = "position:fixed;left:8px;right:8px;bottom:84px;z-index:99;background:#5c1408;color:#fff;border-radius:12px;padding:10px 12px;font:14px/1.35 system-ui,sans-serif"; (document.body || document.documentElement).appendChild(b); }
+    b.innerHTML = "Something went wrong: " + String(msg).replace(/[<>&]/g, "") + ' <a href="?fresh" style="color:#ffd9a8;font-weight:700">Reset the app</a> (expenses are kept)';
+  }
+  addEventListener("error", function(e){ show((e.message || "error") + (e.lineno ? " (line " + e.lineno + ")" : "")); });
+  addEventListener("unhandledrejection", function(e){ var r = e.reason; if (r && /Abort|NotAllowed|NotSupported/.test(r.name || "")) return; show(r && r.message ? r.message : r); });
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trip 2 ride companion</title>
 <meta name="claude:search" content="A phone ride companion for a three-day motorbike trip through hill country: it shows the next stop, roadside sights to look out for on the left or right, short detour ideas, and a simple route map drawn without map tiles. It also has a trip budget and an expense log. Dark, glanceable screens with large text, built to use as little battery as possible.">
@@ -114,7 +135,10 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     <div class="row"><select id="voicePick"></select><button id="voiceTest" style="flex:0 0 auto">Test</button></div>
     <p class="small muted" id="siHint" style="margin:6px 0 0"></p>
     <div class="row" style="margin-top:12px"><button id="wakeBtn" aria-pressed="false">Keep screen on: off</button></div>
+    <div class="row" style="margin-top:10px"><button id="updBtn">Update now</button></div>
+    <p class="small muted" id="verTxt" style="margin:6px 0 0">Version 21 Dec 2026, 08:55</p>
     <p class="small muted">Chrome stops GPS for a page once the screen is off, so for voice alerts start the ride in Pocket mode: the screen stays on but fully black, which costs very little on AMOLED phones. Turn the brightness down too. If you do switch the screen off, I catch you up as soon as you wake the phone.</p>
+    <p class="small muted">Version 21 Dec 2026, 11:15 · <a href="?fresh" style="color:var(--d1);font-weight:700">Reload the latest version</a> (keeps your expenses and budget)</p>
   </details>
 </section>
 
@@ -353,8 +377,7 @@ try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.
 S.set = Object.assign({mode:"saver", speed:30, voice:false}, S.set || {});
 if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";
 if (!S.set.guide) { S.set.guide = 1; S.set.voice = true; S.set.jokes = true; }
-if (!S.set.lang) S.set.lang = "si";   // instructions in Sinhala unless switched to English
-if (S.fat && S.fat.d !== localDate(new Date())) S.fat = null;   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
+if (!S.set.lang) S.set.lang = "si";   // instructions in Sinhala unless switched to English   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
 function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour, fat:S.fat})); } catch(e) {} }
 
 const $ = id => document.getElementById(id);
@@ -370,7 +393,7 @@ const kmTxt = km => km < 1 ? Math.round(km*1000/50)*50 + " m" : km.toFixed(km < 
 let pos = null;       // {xy, acc, t, heading, speed, src}
 let prev = null;      // previous fix, for heading
 let where = null;     // {s, d, b} on current day
-let gpsTimer = null, nextAt = 0, lastErr = "", geoState = "", checking = false, misses = 0;
+let waitT = null, gpsTimer = null, nextAt = 0, lastErr = "", geoState = "", checking = false, misses = 0;
 
 function curDay(){
   const today = localDate(new Date());
@@ -427,11 +450,13 @@ function getFix(force, quick){
   const nearKm = near && where ? roadKm(day, where.s, near.s) : 99;
   const high = !quick && (force || S.set.mode === "live" || nearKm < 3 || !pos || (pos.acc || 9999) > 500);
   checking = true; gpsText();
+  // If Chrome never answers (a hidden permission popup, location off), say so after 30 s
+  clearTimeout(waitT); waitT = setTimeout(() => { if (checking && !geoState) { geoState = "waiting"; renderGeoHelp(); gpsText(); } }, 30000);
   navigator.geolocation.getCurrentPosition(onFix, e => {
-    checking = false;
+    checking = false; clearTimeout(waitT);
     if (S.set.mode === "replay") return;
     if (e.code === 1) { geoProblem("denied"); return; }
-    if (geoState === "denied") { geoState = ""; renderGeoHelp(); }   // allowed now, just no fix yet
+    if (geoState === "denied" || geoState === "waiting") { geoState = ""; renderGeoHelp(); }   // allowed now, just no fix yet
     if (e.code === 3 && high) { getFix(false, true); return; }   // weak GPS (train carriage, trees): take a quick network fix
     misses++;
     if (e.code === 2 && misses >= 2) { geoProblem("off"); return; }
@@ -440,7 +465,7 @@ function getFix(force, quick){
   }, {enableHighAccuracy: high, maximumAge: high ? 0 : 15000, timeout: high ? 20000 : 10000});
 }
 function onFix(p){
-  checking = false;
+  checking = false; clearTimeout(waitT);
   if (S.set.mode === "replay") return;
   lastErr = ""; misses = 0;
   if (geoState) { geoState = ""; renderGeoHelp(); }
@@ -453,6 +478,7 @@ const HELP = {
   denied: ["Location is blocked for this page", "In Chrome, tap the icon to the left of the web address, then Permissions, Location, Allow. Check that Location is on in your phone's quick settings too. Then tap Try again."],
   off: ["Your phone's location is off", "Swipe down from the top of the screen, turn on Location, then tap Try again."],
   nogeo: ["This browser can't share location", "Open the link in Chrome."],
+  waiting: ["Chrome hasn't answered with a location yet", "A permission popup may be hidden: tap the icon to the left of the web address, then Permissions, Location, Allow. Check that Location is on in quick settings. Indoors GPS is slow, so try near a window, then tap Try again. Still stuck? Tap Reload the latest version in settings."],
   insecure: ["Open the https:// link", "Phones only share GPS with pages opened from an https:// address, not from a saved file."]
 };
 function geoProblem(kind){ geoState = kind; stopWatch(); clearTimeout(gpsTimer); nextAt = 0; renderGeoHelp(); gpsText(); }
@@ -465,7 +491,7 @@ function gpsText(){
   $("gpsMode").textContent = m === "replay" ? "Replay ×30" : m === "live" ? "GPS live" : "GPS saver";
   let t;
   if (m === "replay") t = "Fast-forward along the route";
-  else if (geoState) t = geoState === "denied" ? "Location blocked" : geoState === "off" ? "Phone location is off" : "No location";
+  else if (geoState) t = geoState === "denied" ? "Location blocked" : geoState === "off" ? "Phone location is off" : geoState === "waiting" ? "Waiting for Chrome to share location" : "No location";
   else if (checking) t = pos ? "Checking…" : "Finding you…";
   else if (lastErr) t = lastErr;
   else if (pos) {
@@ -1034,8 +1060,8 @@ function enterPocket(){
   pocket = true; peeking = false; clearTimeout(peekTimer); $("pocket").hidden = false; pocketText(); renderRideBox(); setWake();
   try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch(e) {}
 }
-function peek(){ peeking = true; $("pocket").hidden = true; render(); renderRideBox(); clearTimeout(peekTimer); peekTimer = setTimeout(() => { if (pocket) enterPocket(); }, 20000); }
-function endPocket(){ pocket = false; peeking = false; clearTimeout(peekTimer); $("pocket").hidden = true; renderRideBox(); setWake(); render(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e) {} }
+function peek(){ if (updWaiting) { applyUpdate(); return; } peeking = true; $("pocket").hidden = true; render(); renderRideBox(); clearTimeout(peekTimer); peekTimer = setTimeout(() => { if (pocket) enterPocket(); }, 20000); }
+function endPocket(){ pocket = false; peeking = false; clearTimeout(peekTimer); $("pocket").hidden = true; renderRideBox(); setWake(); render(); if (updWaiting) applyUpdate(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e) {} }
 function startRide(){
   speechReady = true;
   if (!S.set.voice) { S.set.voice = true; save(); voiceLabel(); }
@@ -1066,11 +1092,26 @@ getFix(true); setWake();
 try { navigator.permissions.query({name: "geolocation"}).then(st => { st.onchange = () => { if (st.state !== "denied" && geoState) getFix(true); }; }, () => {}); } catch(e) {}
 // Keep "Fix 3 min ago" and the detour timers honest while the screen is on
 setInterval(() => { if (!document.hidden) { gpsText(); checkReminders(); if (!pocket || peeking) renderAlert(); } }, 60000);
+/* Updates: check when the app opens, when the phone wakes and every 30 min. A home-screen app is often
+   just resumed, never reloaded, so it has to ask by itself. A new version is applied straight away,
+   except in Pocket mode, where it waits until the screen is peeked at or the ride ends. */
+let updWaiting = false, reloading = false;
+function applyUpdate(){ if (reloading) return; if (pocket && !peeking) { updWaiting = true; return; } reloading = true; location.reload(); }
+function checkUpdate(){ try { navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); } catch(e) {} }
+async function forceUpdate(){
+  $("updBtn").textContent = "Updating…";
+  try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch(e) {}
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
+  reloading = true; location.reload();
+}
+$("updBtn").addEventListener("click", forceUpdate);
 if ("serviceWorker" in navigator) { try {
-  // When an update is installed, reload once so the new version shows straight away
-  const had = !!navigator.serviceWorker.controller; let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) applyUpdate(); });
+  navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "page-updated") applyUpdate(); });
+  navigator.serviceWorker.register("sw.js").then(() => checkUpdate()).catch(() => {});
+  setInterval(() => { if (!document.hidden) checkUpdate(); }, 30 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkUpdate(); if (updWaiting && !(pocket && !peeking)) applyUpdate(); } });
 } catch(e) {} }
 }
 </script>
