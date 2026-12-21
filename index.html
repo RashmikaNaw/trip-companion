@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip 2 ride companion</title>
+<meta name="claude:search" content="A phone ride companion for a three-day motorbike trip through hill country: it shows the next stop, roadside sights to look out for on the left or right, short detour ideas, and a simple route map drawn without map tiles. It also has a trip budget and an expense log. Dark, glanceable screens with large text, built to use as little battery as possible.">
+<meta name="theme-color" content="#0b1210">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Dark in both themes on purpose: black pixels cost almost nothing on OLED phones. */
+:root{color-scheme:dark;--bg:#0b1210;--card:#131d1a;--line:#24332e;--ink:#e9f0ec;--dim:#9fb1aa;--d1:#62d2c0;--d2:#e7c48c;--d3:#ff8a65;--warn:#ff6b57;--ok:#62d2c0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:76px}
+h1,h2,h3{margin:0;line-height:1.1}button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--d1);outline-offset:2px}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0f1715;padding:0 12px;font-size:16px;width:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}.muted{color:var(--dim)}.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;gap:10px;align-items:center;padding-block:10px}
+header h1{font-size:20px;flex:1}
+#days{display:flex;gap:6px}#days button{min-width:44px;padding:0 10px}
+#days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#gps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-block:0 10px;font-size:14px}
+#gps b{font-weight:700}
+</style>
+<header>
+  <div class="wrap">
+    <h1 id="title">Trip 2</h1>
+    <div id="days" role="group" aria-label="Day"></div>
+  </div>
+  <div class="wrap" id="gps"><b id="gpsMode">GPS</b><span id="gpsText" class="muted">Starting…</span></div>
+</header>
+
+<style>
+section[data-view]{display:none;padding-block:14px}section[data-view].on{display:block}
+.alert{border-radius:16px;padding:16px;margin-bottom:14px;background:var(--d1);color:#06201b;font-size:20px;font-weight:700}
+.alert.warn{background:var(--warn);color:#2a0702}.alert small{display:block;font-size:15px;font-weight:400;margin-top:4px}
+.next{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.next .lbl{font-size:14px;color:var(--dim)}.next h2{font-size:34px;margin:4px 0 6px}
+.big{display:flex;gap:18px;flex-wrap:wrap;font-size:22px;font-weight:700}.big span{white-space:nowrap}
+.note{margin-top:8px}
+h3{font-size:18px;margin:20px 0 8px}
+ul.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+ul.list li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.list li .t{flex:1}ul.list li .r{text-align:end;white-space:nowrap}
+.side{font-weight:700;color:var(--d2)}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--dim)}
+.done{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+details{border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-top:14px;background:var(--card)}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
+</style>
+<main class="wrap">
+<section data-view="ride">
+  <div id="alertBox"></div>
+  <div class="next" id="nextCard">
+    <div class="lbl">Next stop</div>
+    <h2 id="nextName">–</h2>
+    <div class="big"><span id="nextDist"></span><span id="nextEta"></span></div>
+    <div class="note" id="nextNote"></div>
+  </div>
+  <h3>Coming up beside the road</h3>
+  <ul class="list" id="soon"></ul>
+  <h3>Detour ideas near you</h3>
+  <ul class="list" id="detours"></ul>
+  <div class="row" style="margin-top:10px"><button id="explore">Explore off-plan (30 min · 5 km)</button></div>
+  <h3>Today's plan</h3>
+  <ul class="list" id="plan"></ul>
+
+  <details id="setBox">
+    <summary>Location and battery settings</summary>
+    <label for="mode">Location mode</label>
+    <select id="mode">
+      <option value="saver">Saver: GPS only when something is close (recommended)</option>
+      <option value="live">Live: every 15 s (uses more battery)</option>
+      <option value="manual">Manual: I tap where I am (no GPS)</option>
+    </select>
+    <label for="speed">Average riding speed (km/h, two-up and loaded)</label>
+    <input id="speed" type="number" inputmode="numeric" min="10" max="60" step="1">
+    <label for="here">I'm at (manual position)</label>
+    <div class="row"><select id="here"></select><button id="stepBtn" style="flex:0 0 auto">Next ▶</button></div>
+    <div class="row" style="margin-top:12px">
+      <button id="voiceBtn" aria-pressed="false">Voice alerts: off</button>
+      <button id="locBtn">Locate now</button>
+    </div>
+    <p class="small muted">Alerts only work while this screen is on. With the screen off the app sleeps and uses no GPS. Wake the phone at stops, and it checks your position straight away.</p>
+    <p class="small muted" id="hostNote"></p>
+  </details>
+</section>
+
+<style>
+#mapSvg{width:100%;height:62vh;display:block;background:#08100e;border-radius:16px;border:1px solid var(--line);touch-action:manipulation}
+#mapBtns{display:flex;gap:8px;margin-top:10px}#mapBtns button{flex:1}
+#mapBtns button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<section data-view="map" id="mapView">
+  <svg id="mapSvg" role="img" aria-label="Route map"></svg>
+  <div id="mapBtns">
+    <button data-z="day" aria-pressed="true">This day</button>
+    <button data-z="near" aria-pressed="false">Near me</button>
+    <button data-z="all" aria-pressed="false">All 3 days</button>
+  </div>
+  <p class="small muted">The map is drawn from the trip's own points, with no map tiles, so it needs no data and almost no battery. Lines run straight between your pins, so the real road curves more.</p>
+</section>
+
+<style>
+.tot{display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;margin-bottom:6px}
+.tot b{font-size:34px}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--d1)}
+.bar i.over{background:var(--warn)}
+.cat{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.bud{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+#expList li button{min-height:36px;padding:0 10px;font-size:14px}
+#copyOut{width:100%;min-height:120px;margin-top:10px;background:#0f1715;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,monospace;display:none}
+</style>
+<section data-view="money">
+  <div class="tot"><b id="spent">LKR 0</b><span class="muted" id="ofBudget">no budget set</span></div>
+  <div class="bar"><i id="totBar" style="width:0%"></i></div>
+  <div id="catBars"></div>
+
+  <h3>Add an expense</h3>
+  <form id="expForm">
+    <div class="row">
+      <div><label for="exp-amount">Amount (LKR)</label><input id="exp-amount" type="number" inputmode="decimal" min="0" step="1" required></div>
+      <div><label for="exp-cat">Category</label><select id="exp-cat"></select></div>
+    </div>
+    <label for="exp-note">Note</label><input id="exp-note" type="text" maxlength="80" placeholder="e.g. fuel at Kegalle">
+    <div class="row" style="margin-top:12px"><button type="submit" style="background:var(--d1);color:#06201b;border-color:var(--d1);font-weight:700">Add expense</button></div>
+  </form>
+
+  <h3>Expenses</h3>
+  <ul class="list" id="expList"></ul>
+  <div class="row" style="margin-top:10px"><button id="copyBtn">Copy log (CSV)</button></div>
+  <textarea id="copyOut" readonly aria-label="Expense log as CSV"></textarea>
+
+  <details>
+    <summary>Trip budget</summary>
+    <div class="bud" id="budFields"></div>
+    <p class="small muted">Saved on this phone only, in this browser. Copy the log each evening as a backup.</p>
+  </details>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);z-index:6}
+nav .wrap{display:flex;gap:8px;padding-block:8px}
+nav a{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
+nav a[aria-current=page]{background:var(--card);outline:1px solid var(--line)}
+</style>
+<nav><div class="wrap"><a href="#ride">Ride</a><a href="#map">Map</a><a href="#money">Money</a></div></nav>
+
+<script id="core">
+/* ---------- Trip data (pure; no DOM) ---------- */
+var TRIP = {
+  sunset: "18:05",
+  days: [
+    { n:1, date:"2026-12-23", title:"Day 1 · Poya", roadKm:83, color:"#62d2c0",
+      route:[[7.3307,80.3012],[7.2567,80.3464],[7.1050,80.3358],[7.0983,80.3680],[7.1025,80.3722],[7.0988,80.3834],[7.1011,80.3972],[7.0956,80.4048],[7.0834,80.4335],[7.0807,80.4398],[7.0773,80.4493],[7.0795,80.4578],[7.0806,80.4744],[7.0720,80.5222],[7.0500,80.5330],[7.0618,80.5386]],
+      pois:[
+        {k:"stop", name:"Polgahawela Railway Station", lat:7.3307, lon:80.3012, plan:"06:00", stay:0, note:"Start with a full tank and the headlight on. It's still twilight until about 6:20."},
+        {k:"stop", name:"Kegalle", lat:7.2567, lon:80.3464, km:14, plan:"06:30", stay:15, note:"Top up fuel. Buy breakfast at a bakery if you didn't pack it."},
+        {k:"stop", name:"Bulathkohupitiya", lat:7.1050, lon:80.3358, km:26, plan:"07:40", stay:15, note:"Last real town. Buy snacks and 2 L of water, because there are no shops at Palampitiya."},
+        {k:"detour", name:"Weladha Ella", lat:7.0974, lon:80.3615, extra:90, note:"A hidden fall below the road on a rough forest path with leeches. Ask local people for the way."},
+        {k:"sight", name:"Kalupahanawatte Ella", lat:7.0983, lon:80.3680, note:"A small roadside fall about 5 km past Bulathkohupitiya."},
+        {k:"sight", name:"Rikili Ella", lat:7.1038, lon:80.3726, note:"A tall fall. You'll see its upper part from the road."},
+        {k:"stop", name:"Nalagana Ella", lat:7.0988, lon:80.3853, km:9, plan:"08:20", stay:45, note:"About 300 m walk from the road, with a small entry fee. Eat breakfast here."},
+        {k:"sight", name:"Rukmal Ella", lat:7.1013, lon:80.3970, note:"A fall right beside the road that flows underneath it. A 10-minute stop."},
+        {k:"sight", name:"Dedugala old town", lat:7.0956, lon:80.4048, note:"The old town is almost empty now."},
+        {k:"detour", name:"Diyangiri Ella", lat:7.0837, lon:80.4275, extra:75, note:"Take the side road just before Palampitiya, then walk down through tea. Ask local people for the path."},
+        {k:"stop", name:"Palampitiya viewpoint", lat:7.0806, lon:80.4398, km:10, plan:"09:35", stay:35, note:"A lookout on a hairpin bend. Have a snack with the view, but stay behind the rail because it isn't fully fenced."},
+        {k:"sight", name:"Windsor Forest Falls", lat:7.0773, lon:80.4493, note:"A fall beside the Dedugala–Dolosbage road."},
+        {k:"sight", name:"Dolosbage", lat:7.0861, lon:80.4605, note:"Tea estates on the Kandy district border. The long descent starts here, so use engine braking."},
+        {k:"stop", name:"Nawalapitiya town", lat:7.0500, lon:80.5330, km:22, plan:"11:05", stay:20, note:"Buy lunch packets, plus tonight's dinner and tomorrow's breakfast. Meat shops are closed on Poya."},
+        {k:"stop", name:"Vilaniya Guest House", lat:7.0618, lon:80.5386, km:2, plan:"11:45", stay:0, note:"Night 1. Eat lunch in the garden."}
+      ]},
+    { n:2, date:"2026-12-24", title:"Day 2 · Horton Plains", roadKm:123, color:"#e7c48c",
+      route:[[7.0618,80.5386],[7.0383,80.5598],[7.0126,80.5863],[6.9689,80.6093],[6.9511,80.6296],[6.9474,80.6457],[6.9382,80.6615],[6.9320,80.6784],[6.9716,80.7665],[6.9564,80.7775],[6.9575,80.7903],[6.8782,80.8137],[6.8501,80.8159],[6.8393,80.8121],[6.8018,80.8066],[6.8177,80.8430],[6.8282,80.8936]],
+      pois:[
+        {k:"stop", name:"Vilaniya Guest House", lat:7.0618, lon:80.5386, plan:"06:45", stay:0, note:"Leave by 6:45. The Horton Plains ticket counter closes at 4 PM."},
+        {k:"stop", name:"Kadiyanlena Falls", lat:7.0126, lon:80.5863, km:13, plan:"07:15", stay:60, note:"Eat breakfast here. It's a 200 m walk through tea to the base pool. Check how strong the water is before you bathe."},
+        {k:"stop", name:"Devon Falls viewpoint", lat:6.9492, lon:80.6331, km:22, plan:"09:00", stay:15, note:"A roadside viewpoint on the A7."},
+        {k:"stop", name:"St Clair's Falls viewpoint", lat:6.9474, lon:80.6457, km:2, plan:"09:20", stay:15, note:"The widest of the falls here."},
+        {k:"sight", name:"Talawakele", lat:6.9382, lon:80.6615, note:"A tea town on the A7. Expect pilgrim buses today."},
+        {k:"stop", name:"Nuwara Eliya town", lat:6.9716, lon:80.7665, km:33, plan:"10:45", stay:20, note:"This is the last fuel before Horton Plains and Ohiya. Buy lunch, snacks in boxes (no polythene), and anything you want for tonight."},
+        {k:"detour", name:"Single Tree Hill", lat:6.9578, lon:80.7625, extra:60, note:"Ride up to the temple, then walk to a view over the town and lake."},
+        {k:"stop", name:"Lake Gregory", lat:6.9564, lon:80.7775, km:2, plan:"11:15", stay:30, note:"Eat lunch by the lake."},
+        {k:"detour", name:"Lover's Leap waterfall", lat:6.9783, lon:80.7866, extra:75, note:"A walk through tea to a tall fall above the town. Don't bathe here."},
+        {k:"detour", name:"Pedro Tea Estate", lat:6.9701, lon:80.7965, extra:45, note:"A short tea factory tour, 3.5 km east of town."},
+        {k:"stop", name:"Moon Plains (Mini World's End)", lat:6.9575, lon:80.7903, km:3, plan:"12:00", stay:105, note:"Leave the bike at the gate and take the compulsory jeep. Leave by 1:45 PM."},
+        {k:"sight", name:"Ambewela grasslands", lat:6.8782, lon:80.8137, note:"Open dairy-farm country that looks a lot like Horton Plains."},
+        {k:"sight", name:"Pattipola station", lat:6.8558, lon:80.8307, note:"The highest railway station in Sri Lanka."},
+        {k:"stop", name:"Horton Plains · Pattipola entrance", lat:6.8393, lon:80.8121, km:25, plan:"14:45", stay:15, deadline:"16:00", note:"Buy 2 entry tickets and a vehicle ticket. The counter closes at 4 PM. Bags are checked for polythene."},
+        {k:"sight", name:"Farr Inn visitor centre", lat:6.8018, lon:80.8066, note:"Horton Plains visitor centre. The World's End trail starts here, but there's no time for it today."},
+        {k:"stop", name:"Ohiya", lat:6.8177, lon:80.8430, km:16, plan:"16:00", stay:5, note:"Steep descent. Watch for sambar deer and keep your speed down."},
+        {k:"sight", name:"Ohiya pine road", lat:6.8179, lon:80.8421, note:"Rows of pines along the road down to Boralanda."},
+        {k:"stop", name:"Rahangala Edge", lat:6.8282, lon:80.8936, km:7, plan:"16:30", stay:0, note:"Night 2. It gets cold, so wear your warm layer. Re-lube the chain tonight."}
+      ]},
+    { n:3, date:"2026-12-25", title:"Day 3 · Home", roadKm:162, color:"#ff8a65",
+      route:[[6.8282,80.8936],[6.9050,80.9118],[6.9266,80.8215],[6.9697,80.7672],[7.0241,80.7194],[7.0546,80.7053],[7.0768,80.6760],[7.1110,80.6382],[7.1635,80.5702],[7.2682,80.5966],[7.2920,80.6371],[7.4321,80.4480],[7.4818,80.3609]],
+      pois:[
+        {k:"stop", name:"Rahangala Edge", lat:6.8282, lon:80.8936, plan:"06:30", stay:0, note:"Raincoats on from the start. Today is the wettest day."},
+        {k:"stop", name:"Welimada", lat:6.9050, lon:80.9118, km:15, plan:"07:00", stay:10, note:"Fill the tank for the 170 km ride home."},
+        {k:"detour", name:"Hakgala Botanical Garden", lat:6.9266, lon:80.8215, extra:60, note:"A big hill garden right on the road."},
+        {k:"stop", name:"Nuwara Eliya", lat:6.9697, lon:80.7672, km:30, plan:"08:10", stay:10, note:"Top up the fuel here if you skipped Welimada."},
+        {k:"sight", name:"Labookellie tea centre", lat:7.0241, lon:80.7194, note:"A roadside tea centre on the A5."},
+        {k:"stop", name:"Ramboda Falls", lat:7.0546, lon:80.7053, km:20, plan:"09:00", stay:30, note:"Eat breakfast with the view."},
+        {k:"sight", name:"Glenloch tea factory", lat:7.0768, lon:80.6760, note:"A roadside tea factory."},
+        {k:"detour", name:"Kotmale reservoir viewpoint", lat:7.0638, lon:80.6002, extra:60, note:"A wide view over the dam and the lake."},
+        {k:"stop", name:"Gampola", lat:7.1635, lon:80.5702, km:32, plan:"10:35", stay:0, note:"Buy lunch in Kandy if you're running late."},
+        {k:"detour", name:"Ambuluwawa Tower", lat:7.1615, lon:80.5473, extra:75, note:"A spiral tower on a hilltop near Gampola, with tight stairs."},
+        {k:"sight", name:"Peradeniya Botanic Gardens", lat:7.2682, lon:80.5966, note:"Royal gardens beside the road."},
+        {k:"stop", name:"Kandy", lat:7.2920, lon:80.6371, km:23, plan:"11:20", stay:0, note:"Expect traffic in town."},
+        {k:"sight", name:"Mawathagama", lat:7.4321, lon:80.4480, note:"About 10 km to go."},
+        {k:"stop", name:"Kurunegala", lat:7.4818, lon:80.3609, km:42, plan:"12:45", stay:0, note:"End of the trip."}
+      ]}
+  ]
+};
+
+/* ---------- Geometry ---------- */
+var K = {lat0:7.05, lon0:80.55, kx:110.48, ky:110.57};
+function P(la, lo){ return [(lo-K.lon0)*K.kx, (la-K.lat0)*K.ky]; }
+function dist(a, b){ return Math.hypot(a[0]-b[0], a[1]-b[1]); }
+function brg(a, b){ return (Math.atan2(b[0]-a[0], b[1]-a[1])*180/Math.PI + 360) % 360; }
+function rel(a){ a = ((a % 360) + 540) % 360 - 180; return a; }
+
+function locate(day, xy, prevS){
+  var best = null;
+  for (var i = 1; i < day.pts.length; i++){
+    var a = day.pts[i-1], b = day.pts[i], vx = b[0]-a[0], vy = b[1]-a[1], l2 = vx*vx + vy*vy || 1e-9;
+    var t = ((xy[0]-a[0])*vx + (xy[1]-a[1])*vy) / l2; t = Math.max(0, Math.min(1, t));
+    var q = [a[0]+t*vx, a[1]+t*vy], d = dist(xy, q), s = day.cum[i-1] + t*Math.sqrt(l2);
+    var score = d;
+    if (prevS != null) score += Math.max(0, Math.abs(s - prevS) - 3) * 0.15;
+    if (!best || score < best.score) best = {s:s, d:d, i:i, score:score, b:brg(a, b)};
+  }
+  return best;
+}
+
+function prep(day){
+  day.pts = day.route.map(function(r){ return P(r[0], r[1]); });
+  day.cum = [0];
+  for (var i = 1; i < day.pts.length; i++) day.cum[i] = day.cum[i-1] + dist(day.pts[i-1], day.pts[i]);
+  day.len = day.cum[day.cum.length-1];
+  day.k = day.roadKm / day.len;
+  day.pois.forEach(function(p, j){
+    p.id = "d" + day.n + "-" + j; p.xy = P(p.lat, p.lon);
+    var L = locate(day, p.xy); p.s = L.s; p.off = L.d;
+  });
+  day.pois.sort(function(a, b){ return a.s - b.s; });
+  // Each leg between two stops gets its own road factor from its estimated road km
+  var stops = day.pois.filter(function(p){ return p.k === "stop"; });
+  day.seg = [];
+  for (var i = 1; i < stops.length; i++){
+    var a = stops[i-1], b = stops[i], poly = b.s - a.s;
+    day.seg.push({s0:a.s, s1:b.s, f:(b.km && poly > 0.01) ? b.km / poly : day.k});
+  }
+}
+TRIP.days.forEach(prep);
+
+/* Road km from s1 to s2 along a day's route */
+function roadKm(day, s1, s2){
+  if (s2 < s1) return -roadKm(day, s2, s1);
+  var tot = 0, sg = day.seg, first = sg[0].s0, last = sg[sg.length-1].s1;
+  for (var i = 0; i < sg.length; i++){ var a = Math.max(s1, sg[i].s0), b = Math.min(s2, sg[i].s1); if (b > a) tot += (b - a) * sg[i].f; }
+  if (s1 < first) tot += (Math.min(s2, first) - s1) * day.k;
+  if (s2 > last) tot += (s2 - Math.max(s1, last)) * day.k;
+  return tot;
+}
+function minutes(day, s1, s2, speed){ return roadKm(day, s1, s2) / speed * 60; }
+
+/* Side of the road a point lies on, given travel heading (deg) */
+function sideOf(heading, from, to){
+  if (dist(from, to) < 0.08) return "right here";
+  var r = rel(brg(from, to) - heading);
+  if (Math.abs(r) < 25) return "ahead";
+  if (Math.abs(r) > 155) return "behind you";
+  return r > 0 ? "on your right" : "on your left";
+}
+
+/* What lies ahead of along-route position s */
+function nextStop(day, s){
+  for (var i = 0; i < day.pois.length; i++){ var p = day.pois[i]; if (p.k === "stop" && p.s > s + 0.15) return p; }
+  return null;
+}
+function ahead(day, s, kinds, km){
+  return day.pois.filter(function(p){ return kinds.indexOf(p.k) >= 0 && p.s > s - 0.1 && (p.s - s) * day.k < km; });
+}
+/* Time of next GPS check (ms) in saver mode: half the time to the next event, 20 s – 8 min */
+function saverDelay(day, s, offRoute, speed){
+  if (s == null) return 60000;
+  var ev = day.pois.filter(function(p){ return p.s > s + 0.05; })[0];
+  var km = ev ? roadKm(day, s, ev.s) : 10;
+  if (offRoute > 1) km = Math.min(km, offRoute);
+  var sec = km / Math.max(speed, 10) * 3600 * 0.5;
+  return Math.round(Math.max(20, Math.min(480, sec)) * 1000);
+}
+function hhmm(str){ var p = str.split(":"); return (+p[0])*60 + (+p[1]); }
+if (typeof module !== "undefined") module.exports = {TRIP:TRIP, P:P, locate:locate, nextStop:nextStop, ahead:ahead, sideOf:sideOf, saverDelay:saverDelay, minutes:minutes, roadKm:roadKm, brg:brg, dist:dist};
+</script>
+
+<script>
+{
+/* ---------- State and storage ---------- */
+const KEY = "trip2.v1";
+const CATS = [["fuel","Fuel"],["food","Food"],["tickets","Tickets & entry"],["stay","Stay"],["other","Other"]];
+let S = {budget:{}, exp:[], set:{mode:"saver", speed:30, voice:false}, alerted:{}, dayPick:null, explore:null, detour:null};
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
+S.set = Object.assign({mode:"saver", speed:30, voice:false}, S.set || {});
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, explore:S.explore, detour:S.detour})); } catch(e) {} }
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const lkr = n => "LKR " + Math.round(n).toLocaleString("en-US");
+const pad = n => String(n).padStart(2, "0");
+const localDate = d => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+const clock = m => { m = Math.round(m); const h = Math.floor(m/60) % 24, mm = ((m % 60) + 60) % 60; const ap = h < 12 ? "AM" : "PM"; return ((h + 11) % 12 + 1) + ":" + pad(mm) + " " + ap; };
+const nowMin = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes() + d.getSeconds()/60; };
+const kmTxt = km => km < 1 ? Math.round(km*1000/50)*50 + " m" : km.toFixed(km < 10 ? 1 : 0) + " km";
+
+/* ---------- Position ---------- */
+let pos = null;       // {xy, acc, t, heading, speed, src}
+let prev = null;      // previous fix, for heading
+let where = null;     // {s, d, b} on current day
+let gpsTimer = null, lastErr = "", geoBlocked = false;
+
+function curDay(){
+  if (S.dayPick) return TRIP.days[S.dayPick - 1];
+  const today = localDate(new Date());
+  return TRIP.days.find(d => d.date === today) || TRIP.days[0];
+}
+function heading(){
+  if (pos && pos.heading != null && isFinite(pos.heading) && (pos.speed || 0) > 1) return pos.heading;
+  if (prev && pos && dist(prev.xy, pos.xy) > 0.03) return brg(prev.xy, pos.xy);
+  return where ? where.b : 0;
+}
+function setPos(xy, acc, src, extra){
+  prev = pos; pos = Object.assign({xy, acc, src, t: Date.now()}, extra || {});
+  const day = curDay();
+  where = locate(day, xy, where ? where.s : null);
+  render(); checkAlerts();
+}
+
+function scheduleGps(){
+  clearTimeout(gpsTimer);
+  if (document.hidden || S.set.mode === "manual" || geoBlocked) { gpsText(); return; }
+  const day = curDay();
+  const ms = S.set.mode === "live" ? 15000 : saverDelay(day, where ? where.s : null, where ? where.d : 0, S.set.speed);
+  gpsTimer = setTimeout(getFix, ms);
+  gpsText(ms);
+}
+function getFix(force){
+  if (!("geolocation" in navigator)) { geoBlocked = true; manualFallback("This browser has no location access."); return; }
+  const day = curDay();
+  const near = where ? (day.pois.find(p => p.s > where.s + 0.05) || null) : null;
+  const nearKm = near && where ? roadKm(day, where.s, near.s) : 99;
+  const high = force || S.set.mode === "live" || nearKm < 3 || !pos || (pos.acc || 9999) > 500;
+  navigator.geolocation.getCurrentPosition(p => {
+    lastErr = "";
+    setPos(P(p.coords.latitude, p.coords.longitude), p.coords.accuracy, "gps", {heading: p.coords.heading, speed: p.coords.speed});
+    scheduleGps();
+  }, e => {
+    if (e.code === 1) { geoBlocked = true; manualFallback("Location is blocked on this page."); return; }
+    lastErr = e.code === 3 ? "No GPS fix yet" : "Location unavailable";
+    gpsText(); clearTimeout(gpsTimer); gpsTimer = setTimeout(getFix, 60000);
+  }, {enableHighAccuracy: high, maximumAge: high ? 15000 : 120000, timeout: high ? 25000 : 15000});
+}
+function manualFallback(msg){
+  $("hostNote").textContent = msg + " Inside Claude, pages can't read GPS. For live GPS, open your own hosted copy of this file (see the instructions in chat). Until then, tap “I'm at” to set where you are.";
+  if (S.set.mode !== "manual") { S.set.mode = "manual"; $("mode").value = "manual"; save(); }
+  $("setBox").open = true; gpsText(); render();
+}
+function gpsText(ms){
+  const m = S.set.mode;
+  $("gpsMode").textContent = m === "saver" ? "Saver" : m === "live" ? "Live" : "Manual";
+  let t = "";
+  if (m === "manual" || geoBlocked) t = pos ? "Position set by hand" : "Tap “I'm at” in settings";
+  else if (lastErr) t = lastErr;
+  else if (pos) {
+    const ago = Math.round((Date.now() - pos.t)/60000);
+    t = "Fix " + (ago < 1 ? "just now" : ago + " min ago") + " · ±" + Math.round(pos.acc || 0) + " m";
+    if (ms) t += " · next check " + (ms < 60000 ? Math.round(ms/1000) + " s" : Math.round(ms/60000) + " min");
+  } else t = "Finding you…";
+  if (where && where.d > 1) t += " · off route " + kmTxt(where.d);
+  $("gpsText").textContent = t;
+}
+
+/* ---------- Alerts ---------- */
+function say(text){
+  if (!S.set.voice || document.hidden) return;
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch(e) {}
+}
+function buzz(){ try { navigator.vibrate && navigator.vibrate([180, 90, 180]); } catch(e) {} }
+let banner = null; // {html, warn}
+function checkAlerts(){
+  if (!where || !pos) return;
+  const day = curDay(), h = heading();
+  for (const p of day.pois) {
+    const today = localDate(new Date());
+    if (p.k === "detour" || S.alerted[p.id] === today) continue;
+    const along = roadKm(day, where.s, p.s), straight = dist(pos.xy, p.xy);
+    if ((along > -0.05 && along < 1.0) || straight < 0.25) {
+      S.alerted[p.id] = today; save();
+      const side = sideOf(h, pos.xy, p.xy);
+      if (side === "behind you") continue;
+      const head = (side === "right here" ? "Here: " : side === "ahead" ? "Ahead: " : "Look " + side.replace("on your ", "") + ": ") + p.name;
+      banner = {html: esc(head) + "<small>" + esc(kmTxt(straight)) + " · " + esc(p.note) + "</small>", warn:false};
+      say(head + ". " + p.note); buzz(); renderAlert(); break;
+    }
+  }
+}
+
+/* ---------- Rendering ---------- */
+function renderDays(){
+  const d = curDay();
+  $("days").innerHTML = TRIP.days.map(x => `<button data-day="${x.n}" aria-pressed="${x.n === d.n}">D${x.n}</button>`).join("");
+  $("title").textContent = d.title;
+  $("here").innerHTML = '<option value="">– choose –</option>' + d.pois.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+}
+function deadlineWarn(day, s){
+  const isToday = localDate(new Date()) === day.date; if (!isToday) return null;
+  const n = nowMin(), sp = S.set.speed;
+  for (const p of day.pois) if (p.deadline && p.s > s) {
+    const eta = n + minutes(day, s, p.s, sp);
+    if (eta > hhmm(p.deadline) - 15) return `You may miss the ${clock(hhmm(p.deadline))} counter at ${esc(p.name)} (arriving about ${clock(eta)}).<small>Skip the next optional stop, or go round the park via Welimada.</small>`;
+  }
+  const last = day.pois[day.pois.length - 1];
+  const etaEnd = n + minutes(day, s, last.s, sp) + day.pois.filter(p => p.k === "stop" && p.s > s).reduce((a, p) => a + (p.stay || 0), 0);
+  if (last.s > s && etaEnd > hhmm(TRIP.sunset) - 20) return `At this pace you'll reach ${esc(last.name)} around ${clock(etaEnd)}, close to sunset (${clock(hhmm(TRIP.sunset))}).<small>Cut a stop short. Don't ride hill roads after dark.</small>`;
+  return null;
+}
+function renderAlert(){
+  const day = curDay(); let html = "";
+  const s = where ? where.s : null;
+  if (S.explore) {
+    const used = Math.round((Date.now() - S.explore.t)/60000);
+    const away = pos ? dist(pos.xy, S.explore.xy) : 0;
+    const over = used >= 30 || away >= 5;
+    html += `<div class="alert ${over ? "warn" : ""}">${over ? "Turn back now" : "Exploring off-plan"}<small>${used} of 30 min · ${kmTxt(away)} of 5 km from where you left the route · <button id="endExplore" style="min-height:36px;margin-top:6px">End</button></small></div>`;
+  }
+  if (S.detour) {
+    const used = Math.round((Date.now() - S.detour.t)/60000);
+    const over = used >= S.detour.mins;
+    html += `<div class="alert ${over ? "warn" : ""}">Detour: ${esc(S.detour.name)}<small>${used} of ${S.detour.mins} min used${over ? ", head back to the route now" : ""} · <button id="endDetour" style="min-height:36px;margin-top:6px">Back on route</button></small></div>`;
+  }
+  if (s != null) { const w = deadlineWarn(day, s); if (w) html += `<div class="alert warn">${w}</div>`; }
+  if (banner) html += `<div class="alert ${banner.warn ? "warn" : ""}">${banner.html}</div>`;
+  $("alertBox").innerHTML = html;
+}
+function render(){
+  const day = curDay(), sp = S.set.speed, s = where ? where.s : null;
+  renderAlert();
+  // Next stop
+  const ns = s != null ? nextStop(day, s) : day.pois.find(p => p.k === "stop");
+  if (!ns) { $("nextName").textContent = "You've arrived"; $("nextDist").textContent = ""; $("nextEta").textContent = ""; $("nextNote").textContent = day.pois[day.pois.length-1].note; }
+  else {
+    $("nextName").textContent = ns.name;
+    if (s != null) {
+      const km = roadKm(day, s, ns.s), mins = minutes(day, s, ns.s, sp);
+      $("nextDist").textContent = "≈ " + kmTxt(km);
+      const today = localDate(new Date()) === day.date;
+      let eta = mins < 60 ? Math.round(mins) + " min" : Math.floor(mins/60) + " h " + Math.round(mins % 60) + " min";
+      if (today) { const at = nowMin() + mins, late = Math.round(at - hhmm(ns.plan)); eta += " · " + (late > 10 ? late + " min behind plan" : late < -10 ? (-late) + " min early" : "on plan"); }
+      $("nextEta").textContent = eta;
+    } else { $("nextDist").textContent = "Plan " + clock(hhmm(ns.plan)); $("nextEta").textContent = ""; }
+    $("nextNote").textContent = (ns.stay ? "Stop about " + ns.stay + " min. " : "") + ns.note;
+  }
+  // Coming up
+  const h = heading();
+  const soon = s != null ? ahead(day, s, ["sight","stop"], 15).slice(0, 5) : day.pois.filter(p => p.k !== "detour").slice(0, 5);
+  $("soon").innerHTML = soon.length ? soon.map(p => {
+    const km = s != null ? Math.max(0, roadKm(day, s, p.s)) : null;
+    // Side from the route's direction; only shown when the place sits clearly off the line between pins
+    let side = "";
+    if (s != null && p.off > 0.3) side = sideOf(locate(day, p.xy).b, locateXY(day, p.s), p.xy);
+    return `<li><div class="t"><b>${esc(p.name)}</b> ${p.k === "stop" ? '<span class="tag">stop</span>' : ""}<div class="small muted">${esc(p.note)}</div></div><div class="r">${km != null ? esc(kmTxt(km)) : ""}${side && side !== "ahead" && side !== "right here" ? `<div class="side small">${esc(side)}</div>` : ""}</div></li>`;
+  }).join("") : '<li class="muted">Nothing marked in the next 15 km.</li>';
+  // Detours
+  const dets = day.pois.filter(p => p.k === "detour" && (!pos || dist(pos.xy, p.xy) < 8 || (s != null && p.s > s && roadKm(day, s, p.s) < 12)));
+  $("detours").innerHTML = dets.length ? dets.map(p => {
+    const offKm = p.off * day.k, extra = Math.round(p.extra + offKm * 2 / sp * 60);
+    let fit = "";
+    if (s != null) { const w = deadlineWarn(day, s); fit = w ? '<div class="small" style="color:var(--warn)">Too tight today</div>' : ""; }
+    return `<li><div class="t"><b>${esc(p.name)}</b><div class="small muted">${esc(p.note)}</div>${fit}</div><div class="r"><div>~${extra} min</div><button data-detour="${p.id}" data-mins="${extra}" style="min-height:36px;margin-top:4px">Go</button></div></li>`;
+  }).join("") : '<li class="muted">No planned detours near you. Use “Explore off-plan” to try something you spot.</li>';
+  // Plan
+  $("plan").innerHTML = day.pois.filter(p => p.k === "stop").map(p => `<li class="${s != null && p.s < s - 0.1 ? "done" : ""}"><div class="t">${esc(p.name)}${p.deadline ? ' <span class="tag">by ' + esc(clock(hhmm(p.deadline))) + '</span>' : ""}</div><div class="r">${esc(clock(hhmm(p.plan)))}${p.stay ? '<div class="small muted">' + p.stay + ' min</div>' : ""}</div></li>`).join("");
+  if ($("mapView").classList.contains("on")) drawMap();
+}
+function locateXY(day, s){
+  for (let i = 1; i < day.cum.length; i++) if (day.cum[i] >= s) { const a = day.pts[i-1], b = day.pts[i], t = (s - day.cum[i-1]) / ((day.cum[i] - day.cum[i-1]) || 1); return [a[0] + t*(b[0]-a[0]), a[1] + t*(b[1]-a[1])]; }
+  return day.pts[day.pts.length-1];
+}
+
+/* ---------- Map (SVG, no tiles) ---------- */
+let zoom = "day";
+function drawMap(){
+  const svg = $("mapSvg"), W = svg.clientWidth || 360, H = svg.clientHeight || 480, day = curDay();
+  let pts;
+  if (zoom === "all") pts = TRIP.days.flatMap(d => d.pts);
+  else if (zoom === "near" && pos) pts = [[pos.xy[0]-5, pos.xy[1]-5], [pos.xy[0]+5, pos.xy[1]+5]];
+  else pts = day.pts;
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  const pad = Math.max(x1-x0, y1-y0) * 0.08 + 0.5; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  const sc = Math.min(W / (x1-x0), H / (y1-y0)), ox = (W - (x1-x0)*sc)/2, oy = (H - (y1-y0)*sc)/2;
+  const X = p => (ox + (p[0]-x0)*sc).toFixed(1), Y = p => (oy + (y1-p[1])*sc).toFixed(1);
+  let g = "";
+  for (const d of TRIP.days) {
+    const cur = d.n === day.n;
+    g += `<polyline points="${d.pts.map(p => X(p) + "," + Y(p)).join(" ")}" fill="none" stroke="${d.color}" stroke-width="${cur ? 4 : 2}" stroke-linejoin="round" stroke-linecap="round" opacity="${cur ? 1 : 0.35}"/>`;
+  }
+  const labels = [];
+  for (const p of day.pois) {
+    const x = X(p.xy), y = Y(p.xy);
+    if (p.k === "stop") { g += `<circle cx="${x}" cy="${y}" r="6" fill="#0b1210" stroke="${day.color}" stroke-width="3"/>`; labels.push([+x, +y, p.name]); }
+    else if (p.k === "sight") g += `<rect x="${x-4}" y="${y-4}" width="8" height="8" transform="rotate(45 ${x} ${y})" fill="#e9f0ec" opacity=".85"/>`;
+    else g += `<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="#e9f0ec" stroke-dasharray="2 2"/>`;
+  }
+  // Labels: skip any that would collide with one already placed
+  const placed = [];
+  for (const [x, y, t] of labels) {
+    const w = Math.min(t.length, 22) * 7.2, box = [x + 9, y - 8, x + 9 + w, y + 6];
+    if (box[2] > W) { box[0] = x - 9 - w; box[2] = x - 9; }
+    if (placed.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
+    placed.push(box);
+    g += `<text x="${box[0]}" y="${y + 5}" font-size="13" fill="#e9f0ec" paint-order="stroke" stroke="#08100e" stroke-width="4">${esc(t.length > 22 ? t.slice(0, 21) + "…" : t)}</text>`;
+  }
+  if (pos) {
+    const r = Math.max(6, Math.min(60, (pos.acc || 0) / 1000 * sc));
+    g += `<circle cx="${X(pos.xy)}" cy="${Y(pos.xy)}" r="${r.toFixed(1)}" fill="#62d2c0" opacity=".18"/><circle cx="${X(pos.xy)}" cy="${Y(pos.xy)}" r="7" fill="#62d2c0" stroke="#08100e" stroke-width="3"/>`;
+  }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+
+/* ---------- Money ---------- */
+function renderMoney(){
+  $("exp-cat").innerHTML = CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join("");
+  $("budFields").innerHTML = CATS.map(c => `<div><label for="bud-${c[0]}">${c[1]} budget</label><input id="bud-${c[0]}" data-bud="${c[0]}" type="number" inputmode="numeric" min="0" step="100" value="${S.budget[c[0]] ?? ""}"></div>`).join("");
+  money();
+}
+function money(){
+  const tot = S.exp.reduce((a, e) => a + e.amt, 0);
+  const bud = CATS.reduce((a, c) => a + (+S.budget[c[0]] || 0), 0);
+  $("spent").textContent = lkr(tot);
+  $("ofBudget").textContent = bud ? "of " + lkr(bud) + " · " + (bud - tot >= 0 ? lkr(bud - tot) + " left" : lkr(tot - bud) + " over") : "no budget set (open Trip budget below)";
+  const tb = $("totBar"); tb.style.width = (bud ? Math.min(100, tot / bud * 100) : 0) + "%"; tb.className = bud && tot > bud ? "over" : "";
+  $("catBars").innerHTML = CATS.map(c => {
+    const sp = S.exp.filter(e => e.cat === c[0]).reduce((a, e) => a + e.amt, 0), b = +S.budget[c[0]] || 0;
+    if (!sp && !b) return "";
+    return `<div class="cat"><span>${c[1]}</span><span>${lkr(sp)}${b ? " / " + lkr(b) : ""}</span></div><div class="bar"><i class="${b && sp > b ? "over" : ""}" style="width:${b ? Math.min(100, sp / b * 100) : 100}%"></i></div>`;
+  }).join("");
+  const byDay = [1,2,3].map(n => S.exp.filter(e => e.day === n).reduce((a, e) => a + e.amt, 0));
+  $("expList").innerHTML = S.exp.length ? S.exp.slice().reverse().map(e => {
+    const d = new Date(e.t), cat = (CATS.find(c => c[0] === e.cat) || ["", "Other"])[1];
+    return `<li><div class="t"><b>${esc(lkr(e.amt))}</b> · ${esc(cat)}<div class="small muted">Day ${e.day} · ${esc(clock(d.getHours()*60 + d.getMinutes()))}${e.note ? " · " + esc(e.note) : ""}</div></div><div class="r"><button data-del="${e.id}">${S.delArm === e.id ? "Delete?" : "✕"}</button></div></li>`;
+  }).join("") + `<li class="muted small">By day: ${byDay.map((v, i) => "D" + (i+1) + " " + lkr(v)).join(" · ")}</li>` : '<li class="muted">No expenses yet.</li>';
+}
+function csv(){
+  const rows = [["date","time","day","category","amount_lkr","note"]].concat(S.exp.map(e => { const d = new Date(e.t); return [localDate(d), pad(d.getHours()) + ":" + pad(d.getMinutes()), e.day, e.cat, e.amt, (e.note || "").replace(/"/g, '""')]; }));
+  return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + v + '"' : v).join(",")).join("\n");
+}
+
+/* ---------- Views ---------- */
+function show(){
+  const v = (location.hash || "#ride").slice(1);
+  const ok = ["ride","map","money"].includes(v) ? v : "ride";
+  document.querySelectorAll("section[data-view]").forEach(s => s.classList.toggle("on", s.dataset.view === ok));
+  document.querySelectorAll("nav a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + ok ? "page" : "false"));
+  if (ok === "map") drawMap();
+}
+
+/* ---------- Events ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.day) { S.dayPick = +b.dataset.day; S.alerted = {}; where = pos ? locate(curDay(), pos.xy) : null; banner = null; save(); renderDays(); render(); }
+  else if (b.dataset.z) { zoom = b.dataset.z; document.querySelectorAll("#mapBtns button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawMap(); }
+  else if (b.dataset.detour) { const p = curDay().pois.find(x => x.id === b.dataset.detour); S.detour = {name: p.name, t: Date.now(), mins: +b.dataset.mins}; save(); renderAlert(); window.scrollTo(0, 0); }
+  else if (b.id === "endDetour") { S.detour = null; save(); renderAlert(); }
+  else if (b.id === "explore") { S.explore = {t: Date.now(), xy: pos ? pos.xy : (where ? locateXY(curDay(), where.s) : curDay().pts[0])}; save(); renderAlert(); if (S.set.mode !== "manual") getFix(true); window.scrollTo(0, 0); }
+  else if (b.id === "endExplore") { S.explore = null; save(); renderAlert(); }
+  else if (b.id === "voiceBtn") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) { try { speechSynthesis.speak(new SpeechSynthesisUtterance("Voice alerts on")); } catch(err) {} } }
+  else if (b.id === "locBtn") { if (S.set.mode === "manual") { S.set.mode = "saver"; $("mode").value = "saver"; geoBlocked = false; save(); } getFix(true); }
+  else if (b.id === "stepBtn") { const day = curDay(), cur = where ? where.s : -1, nx = day.pois.find(p => p.s > cur + 0.05); if (nx) { $("here").value = nx.id; manualAt(nx); } }
+  else if (b.dataset.del) { if (S.delArm === b.dataset.del) { S.exp = S.exp.filter(x => x.id !== b.dataset.del); S.delArm = null; save(); } else S.delArm = b.dataset.del; money(); }
+  else if (b.id === "copyBtn") {
+    const t = csv(), out = $("copyOut");
+    out.value = t; out.style.display = "block";
+    try { navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy log (CSV)", 2000); }, () => { out.select(); }); } catch(err) { out.select(); }
+  }
+});
+function manualAt(p){ S.set.mode = "manual"; $("mode").value = "manual"; save(); setPos(p.xy, 0, "manual"); gpsText(); }
+$("here").addEventListener("change", e => { const p = curDay().pois.find(x => x.id === e.target.value); if (p) manualAt(p); });
+$("mode").addEventListener("change", e => { S.set.mode = e.target.value; if (S.set.mode !== "manual") geoBlocked = false; save(); if (S.set.mode === "manual") { clearTimeout(gpsTimer); gpsText(); } else getFix(true); });
+$("speed").addEventListener("change", e => { const v = Math.max(10, Math.min(60, +e.target.value || 30)); S.set.speed = v; e.target.value = v; save(); render(); });
+$("budFields").addEventListener("input", e => { const k = e.target.dataset.bud; if (!k) return; S.budget[k] = e.target.value === "" ? "" : Math.max(0, +e.target.value); save(); money(); });
+$("expForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const amt = +$("exp-amount").value; if (!(amt > 0)) return;
+  S.exp.push({id: Date.now().toString(36), t: Date.now(), day: curDay().n, cat: $("exp-cat").value, amt, note: $("exp-note").value.trim()});
+  save(); $("exp-amount").value = ""; $("exp-note").value = ""; money();
+});
+function voiceLabel(){ const b = $("voiceBtn"); b.textContent = "Voice alerts: " + (S.set.voice ? "on" : "off"); b.setAttribute("aria-pressed", S.set.voice); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(gpsTimer); try { speechSynthesis.cancel(); } catch(e) {} } else if (S.set.mode !== "manual" && !geoBlocked) getFix(true); });
+addEventListener("hashchange", show);
+addEventListener("claude:export", e => e.detail.setRows("#expList", S.exp.map(x => ({"Date": localDate(new Date(x.t)), "Day": x.day, "Category": x.cat, "Amount (LKR)": x.amt, "Note": x.note || ""}))));
+new ResizeObserver(() => { if ($("mapView").classList.contains("on")) drawMap(); }).observe($("mapSvg"));
+
+/* ---------- Start ---------- */
+$("mode").value = S.set.mode; $("speed").value = S.set.speed; voiceLabel();
+renderDays(); renderMoney(); show(); render();
+if (S.set.mode === "manual") gpsText(); else getFix(true);
+if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e) {} }
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#exp-amount,#exp-cat,#exp-note').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
