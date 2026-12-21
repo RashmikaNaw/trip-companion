@@ -32,12 +32,13 @@ header h1{font-size:20px;flex:1}
 #days{display:flex;gap:6px}#days button{min-width:44px;padding:0 10px}
 #days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #gps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-block:0 10px;font-size:14px}
-#gps b{font-weight:700}#gps span{flex:1}#hdrLoc{min-height:36px;padding:0 12px;font-size:14px}
+#gps b{font-weight:700}#voiceSw{min-height:36px;padding:0 14px;font-size:14px;border-radius:999px;font-weight:700}#voiceSw[aria-checked=true]{background:var(--d1);color:#06201b;border-color:var(--d1)}#gps span{flex:1}#hdrLoc{min-height:36px;padding:0 12px;font-size:14px}
 </style>
 <header>
   <div class="wrap">
     <h1 id="title">Trip 2</h1>
     <div id="days" role="group" aria-label="Day"></div>
+    <button id="voiceSw" role="switch" aria-checked="false">Voice off</button>
   </div>
   <div class="wrap" id="gps"><b id="gpsMode">GPS</b><span id="gpsText" class="muted">Starting…</span><button id="hdrLoc" aria-label="Check my location now">Update</button></div>
 </header>
@@ -67,9 +68,14 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 .chip{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:999px;font-size:15px;font-weight:700;border:1px solid var(--line)}
 .chip:empty{display:none}.chip.late{color:var(--warn);border-color:var(--warn)}.chip.ok{color:var(--ok);border-color:var(--ok)}
 #endEta{margin-top:10px;font-size:15px}#endEta:empty{display:none}
+.cta{width:100%;min-height:58px;background:var(--d2);color:#2a1d05;border-color:var(--d2);font-weight:700;font-size:19px}
+#rideBox{margin-bottom:14px}
+#pocket{position:fixed;inset:0;background:#000;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:0 24px;touch-action:manipulation;user-select:none}
+#pocket[hidden]{display:none}#pocketTxt{color:#3b3b3b;font-size:15px;text-align:center;margin-bottom:40px}
 </style>
 <main class="wrap">
 <section data-view="ride">
+  <div id="rideBox"></div>
   <div id="geoHelp"></div>
   <div id="alertBox"></div>
   <div class="next" id="nextCard">
@@ -98,10 +104,13 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     <label for="speed">Average riding speed (km/h, two-up and loaded)</label>
     <input id="speed" type="number" inputmode="numeric" min="10" max="60" step="1">
     <div class="row" style="margin-top:12px">
-      <button id="voiceBtn" aria-pressed="false">Voice alerts: off</button>
-      <button id="wakeBtn" aria-pressed="false">Keep screen on: off</button>
+      <button id="notifyBtn" aria-pressed="false">Notifications: off</button>
+      <button id="jokeBtn" aria-pressed="true">Jokes: on</button>
     </div>
-    <p class="small muted">Alerts only work while the screen is on. With the phone on the handlebar, turn on Keep screen on: the dark screen uses little power, and it lets go when you reach the night stop. With the screen off the app sleeps and uses no GPS, and it checks your position as soon as you wake the phone.</p>
+    <label for="voicePick">Voice</label>
+    <div class="row"><select id="voicePick"></select><button id="voiceTest" style="flex:0 0 auto">Test</button></div>
+    <div class="row" style="margin-top:12px"><button id="wakeBtn" aria-pressed="false">Keep screen on: off</button></div>
+    <p class="small muted">Chrome stops GPS for a page once the screen is off, so for voice alerts start the ride in Pocket mode: the screen stays on but fully black, which costs very little on AMOLED phones. Turn the brightness down too. If you do switch the screen off, I catch you up as soon as you wake the phone.</p>
   </details>
 </section>
 
@@ -117,7 +126,7 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     <button data-z="near" aria-pressed="false">Near me</button>
     <button data-z="all" aria-pressed="false">All 3 days</button>
   </div>
-  <p class="small muted">The map is drawn from the trip's own points, with no map tiles, so it needs no data and almost no battery. Lines run straight between your pins, so the real road curves more.</p>
+  <p class="small muted">The map is drawn from the trip's own points, with no map tiles, so it needs no data and almost no battery. Lines run straight between your pins, so the real road curves more. Amber dots are the tricky junctions the voice calls out.</p>
 </section>
 
 <style>
@@ -164,6 +173,7 @@ nav .wrap{display:flex;gap:8px;padding-block:8px}
 nav a{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
 nav a[aria-current=page]{background:var(--card);outline:1px solid var(--line)}
 </style>
+<div id="pocket" hidden><div id="pocketTxt"></div></div>
 <nav><div class="wrap"><a href="#ride">Ride</a><a href="#map">Map</a><a href="#money">Money</a></div></nav>
 
 <script id="core">
@@ -312,6 +322,19 @@ function saverDelay(day, s, offRoute, speed){
   return Math.round(Math.max(20, Math.min(480, sec)) * 1000);
 }
 function hhmm(str){ var p = str.split(":"); return (+p[0])*60 + (+p[1]); }
+
+/* ---------- Guide data: spoken lines, tricky junctions, reminders ---------- */
+var GUIDE = {"1": {"brief": "Good morning! Day 1: about 83 kilometres to Nawalapitiya, with waterfalls most of the way. It's a Poya day, so expect pilgrims and closed shops. Headlight on. Let's go.", "end": "About 20 minutes to the guest house. Nearly there.", "lines": {"Polgahawela Railway Station": {"say": "We're off! Full tank, headlight on, sense of adventure switched on."}, "Kegalle": {"leave": "From Kegalle, follow the signs for Bulathkohupitiya, the A21."}, "Bulathkohupitiya": {"leave": "Next, the Dedugala road. It's the left turn in town. Waterfalls ahead, lots of them."}, "Nalagana Ella": {"say": "Nalagana Ella just ahead. Breakfast stop! It's about 300 metres' walk from the road."}, "Palampitiya viewpoint": {"say": "Palampitiya viewpoint, on a hairpin. Snack time with a view. Stay behind the rail; gravity is undefeated."}, "Nawalapitiya town": {"leave": "Leave town on the Gampola road, then keep right for Harangala. Bed is close."}, "Vilaniya Guest House": {"say": "Vilaniya Guest House. That's Day 1 done! Lunch in the garden, well earned."}}, "junctions": [[7.23086, 80.35068, 46, 120, [345], "T-junction ahead. Turn right, staying on the road to Bulathkohupitiya.", "Turn right here."], [7.19961, 80.36074, 195, 150, [135], "The road splits into two lefts. Take the gentler one, the main road to Bulathkohupitiya.", "Gentle left, main road."], [7.17413, 80.36192, 205, 135, [285], "T-junction ahead. Turn left for Bulathkohupitiya.", "Turn left here."], [7.10406, 80.33564, 195, 135, [225], "In Bulathkohupitiya, turn left onto the Dedugala road, then keep right. Straight on goes to Karawanella.", "Left for Dedugala."], [7.08164, 80.46898, 63, 90, [15, 150], "Four-way junction at Dolosbage. Keep slightly right on the main road. Not the left, and not the sharp right.", "Slight right, main road."], [7.07929, 80.4787, 63, 345, [135], "The main road swings left here. Go left, not right.", "Left here."], [7.08431, 80.50496, 137, 165, [105], "The road forks. Keep right.", "Keep right."], [7.08243, 80.5205, 123, 225, [90], "Turn right for Nawalapitiya. Straight on goes to Gampola.", "Right for Nawalapitiya."], [7.07416, 80.53412, 32, 60, [45], "Fork ahead. Keep right, into Nawalapitiya.", "Keep right."], [7.05919, 80.53797, 40, 60, [45], "Keep right onto the Harangala road for the guest house. Left stays on the Gampola road.", "Keep right."]]}, "2": {"brief": "Morning! Day 2 is the big one: about 123 kilometres, and the Horton Plains counter closes at 4. Breakfast at Kadiyanlena. Keep the raincoats where you can reach them.", "end": "About 20 minutes to Rahangala Edge. Warm layers are calling.", "lines": {"Vilaniya Guest House": {"leaveBy": "06:45", "leave": "Head for Nawalapitiya, then bear left onto the Dimbula road. Breakfast at Kadiyanlena."}, "Kadiyanlena Falls": {"say": "Kadiyanlena Falls coming up. Breakfast time. Check the water before you bathe; waterfalls don't do refunds."}, "Nuwara Eliya town": {"say": "Nuwara Eliya. Last fuel before Horton Plains, so fill up. Buy lunch and snacks too.", "leave": "From town, take the Badulla road to Lake Gregory."}, "Lake Gregory": {"leave": "Moon Plains next. Follow the signs; it's up behind the lake."}, "Moon Plains (Mini World's End)": {"leaveBy": "13:45", "leave": "Back down to the Badulla road, then on towards Ambewela."}, "Horton Plains · Pattipola entrance": {"say": "Horton Plains entrance. Two entry tickets and one for the bike. The counter closes at 4."}, "Ohiya": {"say": "Ohiya. Steep descent from here. Watch for sambar deer; they don't use indicators."}, "Rahangala Edge": {"say": "Rahangala Edge. Day 2 done, and what a day! It gets cold tonight, so warm layers on. Re-lube the chain."}}, "junctions": [[7.05499, 80.53443, 203, 165, [210], "Bear left onto the Dimbula road, towards Kadiyanlena. Straight on goes back into town.", "Bear left."], [7.04507, 80.53948, 126, 90, [120], "The Dimbula road bends left. Don't carry straight on.", "Bend left."], [7.016, 80.58693, 25, 105, [330], "Keep right on the main road.", "Keep right."], [7.01499, 80.59451, 35, 120, [330], "T-junction ahead. Turn right.", "Turn right."], [6.98818, 80.60184, 300, 255, [330], "Bear left. The road to the right isn't ours.", "Bear left."], [6.96999, 80.60848, 216, 195, [225], "Fork ahead. Keep left.", "Keep left."], [6.96423, 80.6092, 139, 135, [150], "Another fork. Keep left again.", "Keep left."], [6.96422, 80.62008, 97, 195, [15, 120, 255], "Five roads meet here. Take the sharp right, still the Dimbula road. Not the gentle right.", "Sharp right."], [6.94753, 80.63001, 161, 105, [285], "At the main road, the A7, turn left for Talawakele. Right goes to Hatton.", "Left on the A7."], [6.93824, 80.66147, 190, 194, [109], "In Talawakele, stay on the A7 towards Nuwara Eliya. Ignore the Kotmale road.", "Stay on the A7."], [6.92519, 80.68804, 74, 105, [45], "Fork ahead. Keep right on the A7.", "Keep right."], [6.92835, 80.6942, 75, 15, [135], "T-junction. Turn left, staying on the A7.", "Turn left."], [6.93624, 80.69525, 357, 15, [345], "Fork ahead. Keep right on the A7.", "Keep right."], [6.93123, 80.7152, 61, 105, [0], "Bear right on the A7, not left.", "Bear right."], [6.93038, 80.71792, 95, 75, [105], "Fork. Take the left, the Radella shortcut to Nuwara Eliya. Straight on through Nanu Oya works too, it's just longer.", "Left for the shortcut.", 1], [6.94845, 80.7706, 88, 45, [120], "Bear left into Nuwara Eliya.", "Bear left."], [6.96074, 80.76926, 2, 285, [105], "T-junction with the A5. Turn left into town for fuel. Lake Gregory is to the right; we'll come back to it.", "Left into town."], [6.96775, 80.76754, 177, 105, [255], "At the roundabout, take the Badulla road, the A5, towards Lake Gregory.", "Badulla road."], [6.94645, 80.79121, 172, 150, [180], "Bear left, staying on the A5.", "Bear left."], [6.92061, 80.82899, 192, 165, [180], "Keep left on the A5.", "Keep left."], [6.91686, 80.83131, 142, 180, [165], "Fork ahead. Take the right-hand road to Ambewela and Horton Plains. The left one carries on to Welimada.", "Right for Ambewela."], [6.87817, 80.81367, 299, 210, [315], "Turn left for Pattipola. Straight on isn't ours.", "Left for Pattipola."], [6.80226, 80.80748, 180, 195, [270], "At Farr Inn, keep straight for Ohiya. The right turn is the visitor centre car park.", "Straight for Ohiya."]]}, "3": {"brief": "Merry Christmas! Last day: about 162 kilometres home. It's the wettest day, so raincoats on from the start, and fill up in Welimada.", "end": "About 20 minutes to Kurunegala. Home stretch!", "lines": {"Rahangala Edge": {"say": "Last day! Raincoats on from the start."}, "Welimada": {"leave": "Leave Welimada on the A5, signposted Nuwara Eliya. Not the Bandarawela road."}, "Nuwara Eliya": {"leave": "Leave town on the Kandy road, the A5. It's downhill for a long while, so use the engine brake."}, "Ramboda Falls": {"say": "Ramboda Falls. Breakfast with a view, on Christmas Day no less."}, "Gampola": {"leave": "Leaving Gampola: follow the signs for Kandy, the A5. Not Nawalapitiya; we've done that one."}, "Kandy": {"say": "Kandy. Welcome to the one-way maze. Follow the signs for Katugastota and Kurunegala; I'll speak up again at Katugastota."}, "Kurunegala": {"say": "Kurunegala! You're home. Three days, about 370 kilometres, and zero wrong turns. Well, almost."}}, "junctions": [[6.8315, 80.89662, 66, 345, [150], "T-junction ahead. Turn left for Welimada.", "Left for Welimada."], [6.8691, 80.91955, 12, 330, [30], "Fork ahead. Keep left for Welimada.", "Keep left."], [6.90394, 80.91257, 329, 225, [30], "T-junction with the A5. Turn left into Welimada.", "Turn left."], [6.90862, 80.83772, 313, 0, [270], "Keep right on the A5.", "Keep right."], [6.92648, 80.82485, 36, 15, [60], "Keep left on the A5.", "Keep left."], [6.93423, 80.80579, 310, 330, [300], "Fork ahead. Keep right on the A5.", "Keep right."], [6.94629, 80.79209, 2, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [6.95633, 80.77711, 272, 315, [210], "Keep right on the A5, past Lake Gregory.", "Keep right."], [6.96757, 80.76754, 0, 285, [90], "At the roundabout, take the Kandy road, the A5.", "Kandy road."], [6.97127, 80.76704, 345, 330, [0], "Keep left at the fork, still the A5 to Kandy.", "Keep left."], [7.12321, 80.59908, 1, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [7.13096, 80.59044, 236, 270, [210], "Keep right on the A5.", "Keep right."], [7.16302, 80.57285, 329, 210, [15], "T-junction in Gampola. Turn left.", "Turn left."], [7.16677, 80.57227, 23, 0, [300], "At the roundabout, follow the Kandy road, the A5.", "Kandy road."], [7.18205, 80.5829, 351, 45, [300], "Keep right on the Kandy road.", "Keep right."], [7.26412, 80.59294, 355, 90, [0], "At Peradeniya junction, turn right onto the A1 for Kandy.", "Right for Kandy."], [7.32221, 80.62496, 286, 270, [315], "At Katugastota, keep left onto the Galagedara road, the A10, for Kurunegala. Right is the A9 to Matale.", "Keep left for Kurunegala."]]}};
+function prepGuide(day){
+  var g = GUIDE[day.n] || {};
+  day.brief = g.brief || ""; day.endLine = g.end || ""; day.noBreaks = !!g.noBreaks;
+  day.pois.forEach(function(p){ var x = (g.lines || {})[p.name]; if (x) { p.say = x.say; p.leave = x.leave; p.leaveBy = x.leaveBy; } });
+  day.junctions = (g.junctions || []).map(function(j, i){
+    var xy = P(j[0], j[1]);
+    return {id: "j" + day.n + "-" + i, lat: j[0], lon: j[1], xy: xy, s: locate(day, xy).s, hd: j[2], out: j[3], alts: j[4], say: j[5], short: j[6], noCheck: !!j[7]};
+  }).sort(function(a, b){ return a.s - b.s; });
+}
+TRIP.days.forEach(prepGuide);
 if (typeof module !== "undefined") module.exports = {TRIP:TRIP, P:P, locate:locate, nextStop:nextStop, ahead:ahead, sideOf:sideOf, saverDelay:saverDelay, minutes:minutes, roadKm:roadKm, brg:brg, dist:dist};
 </script>
 
@@ -323,7 +346,8 @@ const CATS = [["fuel","Fuel"],["food","Food"],["tickets","Tickets & entry"],["st
 let S = {budget:{}, exp:[], set:{mode:"saver", speed:30, voice:false}, alerted:{}, dayPick:null, explore:null, detour:null};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 S.set = Object.assign({mode:"saver", speed:30, voice:false}, S.set || {});
-if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";   // Manual and train-clock modes are gone
+if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";
+if (!S.set.guide) { S.set.guide = 1; S.set.voice = true; S.set.jokes = true; }   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
 function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour})); } catch(e) {} }
 
 const $ = id => document.getElementById(id);
@@ -347,16 +371,21 @@ function curDay(){
   if (S.dayPick && S.dayPickDate === today && TRIP.days[S.dayPick - 1]) return TRIP.days[S.dayPick - 1];
   return TRIP.days.find(d => d.date === today) || TRIP.days[0];
 }
+let trailA = null, trailB = null;   // two fixes at least 25 m apart, for direction of travel
 function heading(){
   if (pos && pos.heading != null && isFinite(pos.heading) && (pos.speed || 0) > 1) return pos.heading;
+  if (trailA && trailB && Date.now() - trailB.t < 180000) return brg(trailA.xy, trailB.xy);
   if (prev && pos && dist(prev.xy, pos.xy) > 0.03) return brg(prev.xy, pos.xy);
   return where ? where.b : 0;
 }
 function setPos(xy, acc, src, extra){
   prev = pos; pos = Object.assign({xy, acc, src, t: Date.now()}, extra || {});
+  if (!trailB || dist(trailB.xy, xy) > 0.025) { trailA = trailB; trailB = {xy, t: Date.now()}; }
   const day = curDay();
   where = locate(day, xy, where ? where.s : null);
-  render(); checkAlerts();
+  if (pocket && !peeking) pocketText(); else render();
+  checkAlerts(); checkJunctions(); checkReminders();
+  if (catchUp) { catchUp = false; catchUpLine(); }
 }
 /* At the last stop of the day: stop checking GPS until the phone is woken again */
 function isArrived(){
@@ -367,8 +396,16 @@ function isArrived(){
 function scheduleGps(){
   clearTimeout(gpsTimer); nextAt = 0;
   setWake();
-  if (document.hidden || geoState || isArrived()) { gpsText(); return; }
-  const ms = S.set.mode === "live" ? 15000 : saverDelay(curDay(), where ? where.s : null, where ? where.d : 0, S.set.speed);
+  if (document.hidden || geoState || isArrived()) { stopWatch(); gpsText(); return; }
+  // Near a tricky junction (or in live mode): follow GPS continuously until it's behind us
+  const ja = junctionAhead();
+  if (watchRest && pos && dist(watchRest, pos.xy) > 0.06) watchRest = null;
+  if (watchId != null && Date.now() - watchT0 > 360000 && !((pos && pos.speed) > 1.5)) { watchRest = pos ? pos.xy : null; stopWatch(); }   // parked near a junction
+  if ((S.set.mode === "live" || (ja && ja.km < 1.2)) && !watchRest) { startWatch(); gpsText(); return; }
+  stopWatch();
+  let ms = saverDelay(curDay(), where ? where.s : null, where ? where.d : 0, S.set.speed);
+  if (watchRest) ms = 45000;
+  else if (ja) ms = Math.min(ms, Math.max(15000, (ja.km - 1.0) / Math.max(S.set.speed, 10) * 3600000 * 0.8));
   nextAt = Date.now() + ms;
   gpsTimer = setTimeout(() => getFix(), ms);
   gpsText();
@@ -383,16 +420,7 @@ function getFix(force, quick){
   const nearKm = near && where ? roadKm(day, where.s, near.s) : 99;
   const high = !quick && (force || S.set.mode === "live" || nearKm < 3 || !pos || (pos.acc || 9999) > 500);
   checking = true; gpsText();
-  navigator.geolocation.getCurrentPosition(p => {
-    checking = false;
-    if (S.set.mode === "replay") return;
-    lastErr = ""; misses = 0;
-    if (geoState) { geoState = ""; renderGeoHelp(); }
-    // The browser may hand back a remembered fix: keep its real age
-    const age = Date.now() - p.timestamp;
-    setPos(P(p.coords.latitude, p.coords.longitude), p.coords.accuracy, "gps", {heading: p.coords.heading, speed: p.coords.speed, t: age > 0 && age < 30000 ? p.timestamp : Date.now()});
-    scheduleGps();
-  }, e => {
+  navigator.geolocation.getCurrentPosition(onFix, e => {
     checking = false;
     if (S.set.mode === "replay") return;
     if (e.code === 1) { geoProblem("denied"); return; }
@@ -404,13 +432,23 @@ function getFix(force, quick){
     nextAt = Date.now() + 60000; gpsTimer = setTimeout(() => getFix(), 60000); gpsText();
   }, {enableHighAccuracy: high, maximumAge: high ? 0 : 15000, timeout: high ? 20000 : 10000});
 }
+function onFix(p){
+  checking = false;
+  if (S.set.mode === "replay") return;
+  lastErr = ""; misses = 0;
+  if (geoState) { geoState = ""; renderGeoHelp(); }
+  // The browser may hand back a remembered fix: keep its real age
+  const age = Date.now() - p.timestamp;
+  setPos(P(p.coords.latitude, p.coords.longitude), p.coords.accuracy, "gps", {heading: p.coords.heading, speed: p.coords.speed, t: age > 0 && age < 30000 ? p.timestamp : Date.now()});
+  scheduleGps();
+}
 const HELP = {
   denied: ["Location is blocked for this page", "In Chrome, tap the icon to the left of the web address, then Permissions, Location, Allow. Check that Location is on in your phone's quick settings too. Then tap Try again."],
   off: ["Your phone's location is off", "Swipe down from the top of the screen, turn on Location, then tap Try again."],
   nogeo: ["This browser can't share location", "Open the link in Chrome."],
   insecure: ["Open the https:// link", "Phones only share GPS with pages opened from an https:// address, not from a saved file."]
 };
-function geoProblem(kind){ geoState = kind; clearTimeout(gpsTimer); nextAt = 0; renderGeoHelp(); gpsText(); }
+function geoProblem(kind){ geoState = kind; stopWatch(); clearTimeout(gpsTimer); nextAt = 0; renderGeoHelp(); gpsText(); }
 function renderGeoHelp(){
   const h = geoState && S.set.mode !== "replay" ? HELP[geoState] : null;
   $("geoHelp").innerHTML = h ? `<div class="alert warn">${esc(h[0])}<small>${esc(h[1])}</small><div class="row" style="margin-top:12px"><button id="geoRetry">Try again</button></div></div>` : "";
@@ -427,6 +465,7 @@ function gpsText(){
     const ago = Math.round((Date.now() - pos.t)/60000);
     t = "Fix " + (ago < 1 ? "just now" : ago + " min ago") + " · ±" + Math.round(pos.acc || 0) + " m";
     if (isArrived()) t += " · arrived, GPS paused";
+    else if (watchId != null && m !== "live") t += " · following you past a junction";
     else if (nextAt) { const ms = Math.max(0, nextAt - Date.now()); t += " · next check " + (ms < 60000 ? Math.max(1, Math.round(ms/1000)) + " s" : Math.round(ms/60000) + " min"); }
   } else t = "Finding you…";
   if (where && where.d > 1 && m !== "replay") t += " · " + kmTxt(where.d) + " off route";
@@ -436,7 +475,7 @@ function gpsText(){
 let wakeLock = null, wakeBusy = false;
 async function setWake(){
   if (!("wakeLock" in navigator)) return;
-  const want = S.set.wake && !document.hidden && !isArrived();
+  const want = (S.set.wake || pocket) && !document.hidden && !isArrived();
   try {
     if (want && !wakeLock && !wakeBusy) { wakeBusy = true; wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
     else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
@@ -445,10 +484,7 @@ async function setWake(){
 }
 
 /* ---------- Alerts ---------- */
-function say(text){
-  if (!S.set.voice || document.hidden) return;
-  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch(e) {}
-}
+function say(text){ speak(text); }
 function buzz(){ try { navigator.vibrate && navigator.vibrate([180, 90, 180]); } catch(e) {} }
 let banner = null; // {html, pid, t}
 let replayMem = {};   // alerts already shown during a replay, kept apart from the real ride
@@ -456,6 +492,8 @@ function checkAlerts(){
   if (!where || !pos) return;
   const day = curDay(), h = heading(), today = localDate(new Date());
   const mem = S.set.mode === "replay" ? replayMem : S.alerted;
+  // Leaving a stop: one line on which way to go
+  for (const p of day.pois) if (p.leave && mem[p.id] === today && where.s > p.s + 0.25 && dist(pos.xy, p.xy) > 0.25 && once("lv" + p.id)) { announce("Leaving " + p.name, p.leave, {card: p.leave, pid: null}); break; }
   for (const p of day.pois) {
     if (p.k === "detour" || mem[p.id] === today) continue;
     const along = roadKm(day, where.s, p.s), straight = dist(pos.xy, p.xy);
@@ -466,7 +504,7 @@ function checkAlerts(){
       if (side === "behind you") continue;
       const head = (side === "right here" ? "Here: " : side === "ahead" ? "Ahead: " : "Look " + side.replace("on your ", "") + ": ") + p.name;
       banner = {html: esc(head) + "<small>" + esc(kmTxt(straight)) + " · " + esc(p.note) + "</small>", pid: p.id, t: Date.now()};
-      say(head + ". " + p.note); buzz(); renderAlert(); break;
+      announce(head, (p.say || head + ". " + p.note) + (p.say ? "" : joke(p.k === "stop" ? "stop" : "sight", p.id))); renderAlert(); break;
     }
   }
 }
@@ -506,9 +544,10 @@ function renderAlert(){
   if (s != null) { const w = deadlineWarn(day, s); if (w) html += `<div class="alert warn">${w}</div>`; }
   if (banner) {
     const bp = day.pois.find(p => p.id === banner.pid);
-    if ((bp && s != null && s > bp.s + 0.4) || (S.set.mode !== "replay" && Date.now() - banner.t > 360000)) banner = null;
+    const bj = banner.jid ? (curDay().junctions || []).find(j => j.id === banner.jid) : null;
+    if ((bp && s != null && s > bp.s + 0.4) || (bj && jstate(bj).done) || (S.set.mode !== "replay" && Date.now() - banner.t > 360000)) banner = null;
   }
-  if (banner) html += `<div class="alert dismissable">${banner.html}<button class="x" id="bannerX" aria-label="Dismiss">✕</button></div>`;
+  if (banner) html += `<div class="alert dismissable ${banner.warn ? "warn" : ""}">${banner.html}<button class="x" id="bannerX" aria-label="Dismiss">✕</button></div>`;
   $("alertBox").innerHTML = html;
 }
 function render(){
@@ -597,6 +636,7 @@ function drawMap(){
     placed.push(box);
     g += `<text x="${box[0]}" y="${y + 5}" font-size="13" fill="#e9f0ec" paint-order="stroke" stroke="#08100e" stroke-width="4">${esc(t.length > 22 ? t.slice(0, 21) + "…" : t)}</text>`;
   }
+  for (const j of day.junctions || []) g += `<circle cx="${X(j.xy)}" cy="${Y(j.xy)}" r="4" fill="#e7c48c" stroke="#08100e" stroke-width="2"/>`;
   if (pos) {
     const r = Math.max(6, Math.min(60, (pos.acc || 0) / 1000 * sc));
     g += `<circle cx="${X(pos.xy)}" cy="${Y(pos.xy)}" r="${r.toFixed(1)}" fill="#62d2c0" opacity=".18"/><circle cx="${X(pos.xy)}" cy="${Y(pos.xy)}" r="7" fill="#62d2c0" stroke="#08100e" stroke-width="3"/>`;
@@ -653,7 +693,16 @@ document.addEventListener("click", e => {
   else if (b.id === "endExplore") { S.explore = null; save(); renderAlert(); }
   else if (b.id === "bannerX") { banner = null; renderAlert(); }
   else if (b.id === "hdrLoc" || b.id === "geoRetry") { getFix(true); }
-  else if (b.id === "voiceBtn") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) { try { speechSynthesis.speak(new SpeechSynthesisUtterance("Voice alerts on")); } catch(err) {} } }
+  else if (b.id === "voiceSw") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) speak("Voice on.", true); else try { speechSynthesis.cancel(); } catch(err) {} }
+  else if (b.id === "voiceTest") { speak("Hi! I'll call out junctions, waterfalls and the odd bad joke. In 200 metres, keep right.", true); }
+  else if (b.id === "jokeBtn") { S.set.jokes = !S.set.jokes; save(); jokeLabel(); }
+  else if (b.id === "notifyBtn") {
+    if (S.set.notify) { S.set.notify = false; save(); notifyLabel(); }
+    else if ("Notification" in window) Notification.requestPermission().then(r => { S.set.notify = r === "granted"; save(); notifyLabel(); if (S.set.notify) notify("Notifications on", "I'll only ping you for things that matter."); });
+  }
+  else if (b.id === "rideBtn") startRide();
+  else if (b.id === "blackBtn") enterPocket();
+  else if (b.id === "endRide") { endPocket(); speak("Pocket mode off.", true); }
   else if (b.id === "wakeBtn") { S.set.wake = !S.set.wake; save(); wakeLabel(); setWake(); }
   else if (b.dataset.del) { if (S.delArm === b.dataset.del) { S.exp = S.exp.filter(x => x.id !== b.dataset.del); S.delArm = null; save(); } else S.delArm = b.dataset.del; money(); }
   else if (b.id === "copyBtn") {
@@ -671,10 +720,12 @@ $("expForm").addEventListener("submit", e => {
   S.exp.push({id: Date.now().toString(36), t: Date.now(), day: curDay().n, cat: $("exp-cat").value, amt, note: $("exp-note").value.trim()});
   save(); $("exp-amount").value = ""; $("exp-note").value = ""; money();
 });
-function voiceLabel(){ const b = $("voiceBtn"); b.textContent = "Voice alerts: " + (S.set.voice ? "on" : "off"); b.setAttribute("aria-pressed", S.set.voice); }
+function voiceLabel(){ const b = $("voiceSw"); b.textContent = S.set.voice ? "Voice on" : "Voice off"; b.setAttribute("aria-checked", !!S.set.voice); }
 function wakeLabel(){ const b = $("wakeBtn"), ok = "wakeLock" in navigator; b.textContent = ok ? "Keep screen on: " + (S.set.wake ? "on" : "off") : "Keep screen on: not supported"; b.setAttribute("aria-pressed", !!S.set.wake); b.disabled = !ok; }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { clearTimeout(gpsTimer); nextAt = 0; try { speechSynthesis.cancel(); } catch(e) {} return; }
+  if (document.hidden) { clearTimeout(gpsTimer); nextAt = 0; stopWatch(); hiddenAt = Date.now(); try { speechSynthesis.cancel(); } catch(e) {} return; }
+  if (hiddenAt && Date.now() - hiddenAt > 90000 && S.set.mode !== "replay") catchUp = true;
+  if (pocket && !peeking) enterPocket();
   setWake();
   getFix(true);   // also retries straight after you allow location in settings
 });
@@ -682,14 +733,200 @@ addEventListener("hashchange", show);
 addEventListener("claude:export", e => e.detail.setRows("#expList", S.exp.map(x => ({"Date": localDate(new Date(x.t)), "Day": x.day, "Category": x.cat, "Amount (LKR)": x.amt, "Note": x.note || ""}))));
 new ResizeObserver(() => { if ($("mapView").classList.contains("on")) drawMap(); }).observe($("mapSvg"));
 
+
+/* ---------- Guide: voice, notifications, junction calls, reminders, Pocket mode ---------- */
+const JOKES = {
+  sight: ["Eyes on the road first, view second.", "Photos later, I'll wait.", "Yes, it's as pretty as it sounds."],
+  stop: ["I'd join you, but I'm a website.", "Stretch those legs.", "Take your time. Well, some of it."],
+  junction: ["Trust me on this one.", "Your future self says thanks.", "I checked the map twice."]
+};
+const hash = k => { let h = 7; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function joke(kind, key){ return S.set.jokes && hash(key) % 3 === 0 ? " " + JOKES[kind][hash(key + "j") % JOKES[kind].length] : ""; }
+function once(key){ const mem = S.set.mode === "replay" ? replayMem : S.alerted, t = localDate(new Date()); if (mem[key] === t) return false; mem[key] = t; if (mem === S.alerted) save(); return true; }
+
+/* Voice: a woman's English voice when the phone has one; the picker in settings overrides */
+let voices = [], speechReady = false;
+const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|susan|zira|hazel|libby|sonia|natasha|aria|jenny|emma|amy|kate|veena|heera|neerja|-x-(sfg|tpf|tpc|gba|gbc|gbg|afa|aua|ahp|cxx)/i;
+function loadVoices(){
+  try { voices = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)); } catch(e) { voices = []; }
+  const sel = $("voicePick"); if (!sel) return;
+  sel.innerHTML = '<option value="">Automatic: a woman\'s English voice if the phone has one</option>' + voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+  sel.value = voices.some(v => v.name === S.set.voiceName) ? S.set.voiceName : "";
+}
+function theVoice(){
+  if (S.set.voiceName) { const v = voices.find(x => x.name === S.set.voiceName); if (v) return v; }
+  const rank = v => (FEMALE.test(v.name) ? 0 : 10) + (/en[-_](GB|IN|AU)/i.test(v.lang) ? 0 : /en[-_]US/i.test(v.lang) ? 1 : 2);
+  return voices.slice().sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+try { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; } catch(e) {}
+function speak(text, urgent){
+  if (!S.set.voice || document.hidden || !text) return;
+  try {
+    if (urgent || S.set.mode === "replay") speechSynthesis.cancel();
+    const v = theVoice();
+    // One sentence at a time: some Android voices stop after about 15 seconds
+    for (const part of String(text).match(/[^.!?]+[.!?]*/g) || [text]) {
+      const u = new SpeechSynthesisUtterance(part.trim());
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
+      u.pitch = 1.1; u.rate = 1; speechSynthesis.speak(u);
+    }
+  } catch(e) {}
+}
+// Chrome lets a page talk only after a tap: the first tap anywhere unlocks the voice
+addEventListener("pointerdown", () => { if (speechReady) return; speechReady = true; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch(e) {} }, true);
+
+/* Notifications (through the service worker, as Android requires) */
+function notify(title, body){
+  if (!S.set.notify || !("Notification" in window) || Notification.permission !== "granted" || !navigator.serviceWorker) return;
+  try { navigator.serviceWorker.ready.then(r => r.showNotification(title, {body, tag: "trip", renotify: true, icon: "icon-192.png", badge: "icon-192.png", vibrate: [200, 100, 200]})).catch(() => {}); } catch(e) {}
+}
+/* Say it, show it, buzz it */
+function announce(title, text, o){
+  o = o || {};
+  speak(text, o.urgent); notify(title, text); buzz();
+  if (o.card) { banner = {html: esc(title) + "<small>" + esc(o.card) + "</small>", pid: o.pid || null, jid: o.jid || null, warn: !!o.warn, t: Date.now()}; renderAlert(); }
+  if (pocket) pocketText();
+}
+
+/* Tricky junctions: a short GPS watch from about 1.2 km out, a call at about 200 m and one at the junction */
+let jmem = {}, jmemReplay = {}, watchId = null, watchT0 = 0, watchRest = null;
+function jstate(j){ const m = S.set.mode === "replay" ? jmemReplay : jmem, k = localDate(new Date()) + j.id; return m[k] || (m[k] = {minD: 1e9}); }
+function junctionAhead(){
+  if (!pos || !where) return null;
+  let best = null;
+  for (const j of curDay().junctions || []) {
+    if (jstate(j).done || j.s < where.s - 5.0) continue;   // the drawn route is rough, so only skip ones well behind
+    const km = dist(pos.xy, j.xy);
+    if (!best || km < best.km) best = {j, km};
+  }
+  return best;
+}
+function approaching(j, d, st){
+  const h = heading(), moving = (pos.speed || 0) > 1.5 || (prev && dist(prev.xy, pos.xy) > 0.01);
+  if (moving && j.hd != null && Math.abs(rel(h - j.hd)) > 90) return false;   // same junction, other direction
+  if (st.lastD != null && d < st.lastD - 3) return true;
+  if (!moving) return false;
+  return Math.abs(rel(brg(pos.xy, j.xy) - h)) < 80;
+}
+function checkJunctions(){
+  if (!pos || !where) return;
+  for (const j of curDay().junctions || []) {
+    const st = jstate(j); if (st.done) continue;
+    const d = dist(pos.xy, j.xy) * 1000;
+    if (d > 3000) { st.lastD = d; if (where.s > j.s + 5) st.done = true; continue; }
+    const appr = approaching(j, d, st);
+    const k = S.set.mode === "replay" ? 3 : 1;   // replay jumps ~375 m a step
+    if (!st.pre && !st.now && d <= 250 * k && d > 70 * k && appr) {
+      st.pre = true;
+      const m = Math.max(50, Math.round(d / 50) * 50);
+      announce("Junction in " + m + " m", "In " + m + " metres. " + j.say + (j.noCheck ? "" : joke("junction", j.id)), {urgent: true, card: j.say, jid: j.id});
+    }
+    if (!st.now && d <= 60 * k && (appr || st.pre)) { st.now = true; if (!st.pre) announce("Junction", j.say, {urgent: true, card: j.say, jid: j.id}); else speak(j.short, true); }
+    if (d < st.minD) st.minD = d;
+    // Passed it: came within 80 m and now moving away. Check which road we took.
+    if ((st.pre || st.now) && st.minD < 80 && d > st.minD + 30) {
+      if (!j.noCheck && j.alts && j.alts.length && !st.checked && d >= 60 && d <= 400) {
+        st.checked = true;
+        const b = brg(j.xy, pos.xy), dOut = Math.abs(rel(b - j.out)), dAlt = Math.min(...j.alts.map(a => Math.abs(rel(b - a))));
+        if (dAlt + 15 < dOut && dOut > 40) announce("Wrong road?", "Hmm, I think we missed that junction. The way was: " + j.short.replace(/\.$/, "").toLowerCase() + ". When it's safe, turn around." + (S.set.jokes ? " I won't tell anyone." : ""), {urgent: true, warn: true, card: "Missed it? " + j.short + " was the way. Turn around when it's safe."});
+      }
+      if (d > 400 || st.checked || j.noCheck) st.done = true;
+    }
+    st.lastD = d;
+  }
+}
+function startWatch(){
+  if (watchId != null || !("geolocation" in navigator)) return;
+  watchT0 = Date.now();
+  try { watchId = navigator.geolocation.watchPosition(onFix, e => { if (e.code === 1) { stopWatch(); geoProblem("denied"); } }, {enableHighAccuracy: true, maximumAge: 0}); } catch(e) { watchId = null; }
+}
+function stopWatch(){ if (watchId != null) { try { navigator.geolocation.clearWatch(watchId); } catch(e) {} watchId = null; } }
+
+/* Reminders: leave-by times, the 4 PM counter, sunset, nearly there, breaks, battery */
+let restT = Date.now();
+function checkReminders(){
+  if (!where || !pos) return;
+  const day = curDay(), live = localDate(new Date()) === day.date && S.set.mode !== "replay";
+  const n = nowMin(), s = where.s, sp = S.set.speed;
+  const stops = day.pois.filter(p => p.k === "stop"), last = stops[stops.length - 1];
+  if (stops.some(p => dist(pos.xy, p.xy) < 0.4)) restT = Date.now();
+  if (!live || isArrived()) return;
+  for (const p of stops) if (p.leaveBy && dist(pos.xy, p.xy) < 0.6) {
+    const t = hhmm(p.leaveBy);
+    if (n >= t - 10 && n < t && once("lb10" + p.id)) announce("Leave in 10 min", "Ten minutes to " + clock(t) + ". Start wrapping up at " + p.name + "." + (S.set.jokes ? " The road won't wait, and neither will I." : ""));
+    if (n >= t && n < t + 30 && once("lb0" + p.id)) announce("Time to go", "It's " + clock(t) + ". Time to go.", {urgent: true});
+  }
+  const w = deadlineWarn(day, s);
+  if (w && once("dl" + Math.floor(n / 30))) announce("Running late", w.replace(/<small>/, ". ").replace(/<[^>]+>/g, ""));
+  const toEnd = minutes(day, s, last.s, sp) + stops.filter(p => p.s > s + 0.15 && p !== last).reduce((a, p) => a + (p.stay || 0), 0);
+  if (day.endLine && toEnd <= 20 && toEnd > 4 && once("end20")) announce("Nearly there", day.endLine);
+  const sun = hhmm(TRIP.sunset);
+  if (!day.noBreaks && n >= sun - 45 && n < sun && once("sunset")) announce("Sunset soon", "Sunset in about " + Math.round(sun - n) + " minutes, and we're still about " + Math.round(roadKm(day, s, last.s)) + " kilometres from " + last.name + ". Lights on, and no more detours.");
+  if (!day.noBreaks && Date.now() - restT > 80 * 60000 && (pos.speed || 0) < 30 && once("brk" + Math.floor(Date.now() / (80 * 60000)))) announce("Break time", "You've been riding for over an hour. Stretch, sip some water" + (S.set.jokes ? ", and maybe admire a tea bush." : "."));
+}
+try { navigator.getBattery && navigator.getBattery().then(b => {
+  const chk = () => { if (b.charging) return; const pct = Math.round(b.level * 100);
+    if (pct <= 15 && once("bat15")) announce("Battery " + pct + "%", "Battery's down to " + pct + " percent. Pocket mode helps, and so does a power bank.");
+    else if (pct <= 30 && pct > 15 && once("bat30")) announce("Battery " + pct + "%", "Battery's at " + pct + " percent. I'm fine, but plug in at the next stop if you can."); };
+  b.addEventListener("levelchange", chk); chk(); }, () => {}); } catch(e) {}
+
+/* Back after the screen was off: say where we are */
+let hiddenAt = 0, catchUp = false;
+function catchUpLine(){
+  const day = curDay(); if (!where) return;
+  const ns = nextStop(day, where.s); if (!ns) return;
+  const km = roadKm(day, where.s, ns.s), kmS = km < 1 ? Math.max(1, Math.round(km * 10)) * 100 + " metres" : Math.round(km) + " kilometres";
+  let t = "Welcome back. Next stop, " + ns.name + ", in about " + kmS + ".";
+  const ja = junctionAhead(); if (ja && ja.km < 3) t += " A tricky junction is coming up; I'll call it.";
+  speak(t);
+}
+
+/* Pocket mode: black screen kept awake, voice does the talking. Double-tap to peek. */
+let pocket = false, peeking = false, peekTimer = null, lastTap = 0;
+function renderRideBox(){
+  $("rideBox").innerHTML = !pocket
+    ? `<button id="rideBtn" class="cta">Start ride · Pocket mode</button><p class="small muted" style="margin:6px 0 0">Black screen, voice on, GPS only when something is close. Double-tap the black screen to peek.</p>`
+    : `<div class="row"><button id="blackBtn" class="cta">Back to black screen</button><button id="endRide">End Pocket mode</button></div><p class="small muted" style="margin:6px 0 0">Goes black again by itself in 20 seconds.</p>`;
+}
+function pocketText(){
+  const day = curDay(), ns = where ? nextStop(day, where.s) : null;
+  const t = !where ? "Finding you…" : ns ? "Next: " + ns.name + " · " + kmTxt(roadKm(day, where.s, ns.s)) : "Arrived";
+  const el = $("pocketTxt"); el.textContent = t + "  ·  double-tap to peek";
+  el.style.marginBottom = (20 + hash(t) % 60) + "px";   // drift a little so nothing burns in
+}
+function enterPocket(){
+  pocket = true; peeking = false; clearTimeout(peekTimer); $("pocket").hidden = false; pocketText(); renderRideBox(); setWake();
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch(e) {}
+}
+function peek(){ peeking = true; $("pocket").hidden = true; render(); renderRideBox(); clearTimeout(peekTimer); peekTimer = setTimeout(() => { if (pocket) enterPocket(); }, 20000); }
+function endPocket(){ pocket = false; peeking = false; clearTimeout(peekTimer); $("pocket").hidden = true; renderRideBox(); setWake(); render(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e) {} }
+function startRide(){
+  speechReady = true;
+  if (!S.set.voice) { S.set.voice = true; save(); voiceLabel(); }
+  const day = curDay();
+  enterPocket();
+  if (once("brief" + day.n)) speak(day.brief); else speak("Pocket mode on. I'll speak up when something's coming.");
+  getFix(true);
+}
+$("pocket").addEventListener("pointerup", () => { const t = Date.now(); if (t - lastTap < 450) { lastTap = 0; peek(); } else lastTap = t; });
+document.addEventListener("pointerdown", () => { if (pocket && peeking) { clearTimeout(peekTimer); peekTimer = setTimeout(() => { if (pocket) enterPocket(); }, 20000); } }, true);
+
+function notifyLabel(){
+  const b = $("notifyBtn"), ok = "Notification" in window;
+  b.textContent = !ok ? "Notifications: not supported" : Notification.permission === "denied" ? "Notifications: blocked in Chrome" : "Notifications: " + (S.set.notify ? "on" : "off");
+  b.setAttribute("aria-pressed", !!S.set.notify); b.disabled = !ok;
+}
+function jokeLabel(){ const b = $("jokeBtn"); b.textContent = "Jokes: " + (S.set.jokes ? "on" : "off"); b.setAttribute("aria-pressed", !!S.set.jokes); }
+$("voicePick").addEventListener("change", e => { S.set.voiceName = e.target.value; save(); speak("Hi! This is how I'll sound on the ride.", true); });
+
 /* ---------- Start ---------- */
-$("mode").value = S.set.mode; $("speed").value = S.set.speed; voiceLabel(); wakeLabel();
+$("mode").value = S.set.mode; $("speed").value = S.set.speed; voiceLabel(); wakeLabel(); notifyLabel(); jokeLabel(); renderRideBox();
 renderDays(); renderMoney(); show(); render();
 getFix(true); setWake();
 // When location is allowed in settings, carry on without a tap
 try { navigator.permissions.query({name: "geolocation"}).then(st => { st.onchange = () => { if (st.state !== "denied" && geoState) getFix(true); }; }, () => {}); } catch(e) {}
 // Keep "Fix 3 min ago" and the detour timers honest while the screen is on
-setInterval(() => { if (!document.hidden) { gpsText(); renderAlert(); } }, 60000);
+setInterval(() => { if (!document.hidden) { gpsText(); checkReminders(); if (!pocket || peeking) renderAlert(); } }, 60000);
 if ("serviceWorker" in navigator) { try {
   // When an update is installed, reload once so the new version shows straight away
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
