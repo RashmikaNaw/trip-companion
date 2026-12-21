@@ -1,7 +1,8 @@
 // Works with no signal. Pages: the fresh copy when the network answers within 4 s, otherwise the saved copy.
 // Other files: the saved copy. Change CACHE on each release so phones pick up the update.
-const CACHE = "trip2-v4";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
+const CACHE = "trip2-v5";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png",
+  "./espeak/espeak-ng.js", "./espeak/espeak-ng.wasm", "./espeak/data/phontab", "./espeak/data/phonindex", "./espeak/data/phondata", "./espeak/data/intonations", "./espeak/data/si_dict", "./espeak/data/si", "./espeak/data/f3"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: "reload"})))));

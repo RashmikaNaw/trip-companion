@@ -108,8 +108,11 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
       <button id="notifyBtn" aria-pressed="false">Notifications: off</button>
       <button id="jokeBtn" aria-pressed="true">Jokes: on</button>
     </div>
+    <label for="langPick">Spoken language</label>
+    <select id="langPick"><option value="si">සිංහල (Sinhala)</option><option value="en">English</option></select>
     <label for="voicePick">Voice</label>
     <div class="row"><select id="voicePick"></select><button id="voiceTest" style="flex:0 0 auto">Test</button></div>
+    <p class="small muted" id="siHint" style="margin:6px 0 0"></p>
     <div class="row" style="margin-top:12px"><button id="wakeBtn" aria-pressed="false">Keep screen on: off</button></div>
     <p class="small muted">Chrome stops GPS for a page once the screen is off, so for voice alerts start the ride in Pocket mode: the screen stays on but fully black, which costs very little on AMOLED phones. Turn the brightness down too. If you do switch the screen off, I catch you up as soon as you wake the phone.</p>
   </details>
@@ -325,14 +328,15 @@ function saverDelay(day, s, offRoute, speed){
 function hhmm(str){ var p = str.split(":"); return (+p[0])*60 + (+p[1]); }
 
 /* ---------- Guide data: spoken lines, tricky junctions, reminders ---------- */
-var GUIDE = {"1": {"brief": "Good morning! Day 1: about 83 kilometres to Nawalapitiya, with waterfalls most of the way. It's a Poya day, so expect pilgrims and closed shops. Headlight on. Let's go.", "end": "About 20 minutes to the guest house. Nearly there.", "lines": {"Polgahawela Railway Station": {"say": "We're off! Full tank, headlight on, sense of adventure switched on."}, "Kegalle": {"leave": "From Kegalle, follow the signs for Bulathkohupitiya, the A21."}, "Bulathkohupitiya": {"leave": "Next, the Dedugala road. It's the left turn in town. Waterfalls ahead, lots of them."}, "Nalagana Ella": {"say": "Nalagana Ella just ahead. Breakfast stop! It's about 300 metres' walk from the road."}, "Palampitiya viewpoint": {"say": "Palampitiya viewpoint, on a hairpin. Snack time with a view. Stay behind the rail; gravity is undefeated."}, "Nawalapitiya town": {"leave": "Leave town on the Gampola road, then keep right for Harangala. Bed is close."}, "Vilaniya Guest House": {"say": "Vilaniya Guest House. That's Day 1 done! Lunch in the garden, well earned."}}, "junctions": [[7.23086, 80.35068, 46, 120, [345], "T-junction ahead. Turn right, staying on the road to Bulathkohupitiya.", "Turn right here."], [7.19961, 80.36074, 195, 150, [135], "The road splits into two lefts. Take the gentler one, the main road to Bulathkohupitiya.", "Gentle left, main road."], [7.17413, 80.36192, 205, 135, [285], "T-junction ahead. Turn left for Bulathkohupitiya.", "Turn left here."], [7.10406, 80.33564, 195, 135, [225], "In Bulathkohupitiya, turn left onto the Dedugala road, then keep right. Straight on goes to Karawanella.", "Left for Dedugala."], [7.08164, 80.46898, 63, 90, [15, 150], "Four-way junction at Dolosbage. Keep slightly right on the main road. Not the left, and not the sharp right.", "Slight right, main road."], [7.07929, 80.4787, 63, 345, [135], "The main road swings left here. Go left, not right.", "Left here."], [7.08431, 80.50496, 137, 165, [105], "The road forks. Keep right.", "Keep right."], [7.08243, 80.5205, 123, 225, [90], "Turn right for Nawalapitiya. Straight on goes to Gampola.", "Right for Nawalapitiya."], [7.07416, 80.53412, 32, 60, [45], "Fork ahead. Keep right, into Nawalapitiya.", "Keep right."], [7.05919, 80.53797, 40, 60, [45], "Keep right onto the Harangala road for the guest house. Left stays on the Gampola road.", "Keep right."]]}, "2": {"brief": "Morning! Day 2 is the big one: about 123 kilometres, and the Horton Plains counter closes at 4. Breakfast at Kadiyanlena. Keep the raincoats where you can reach them.", "end": "About 20 minutes to Rahangala Edge. Warm layers are calling.", "lines": {"Vilaniya Guest House": {"leaveBy": "06:45", "leave": "Head for Nawalapitiya, then bear left onto the Dimbula road. Breakfast at Kadiyanlena."}, "Kadiyanlena Falls": {"say": "Kadiyanlena Falls coming up. Breakfast time. Check the water before you bathe; waterfalls don't do refunds."}, "Nuwara Eliya town": {"say": "Nuwara Eliya. Last fuel before Horton Plains, so fill up. Buy lunch and snacks too.", "leave": "From town, take the Badulla road to Lake Gregory."}, "Lake Gregory": {"leave": "Moon Plains next. Follow the signs; it's up behind the lake."}, "Moon Plains (Mini World's End)": {"leaveBy": "13:45", "leave": "Back down to the Badulla road, then on towards Ambewela."}, "Horton Plains · Pattipola entrance": {"say": "Horton Plains entrance. Two entry tickets and one for the bike. The counter closes at 4."}, "Ohiya": {"say": "Ohiya. Steep descent from here. Watch for sambar deer; they don't use indicators."}, "Rahangala Edge": {"say": "Rahangala Edge. Day 2 done, and what a day! It gets cold tonight, so warm layers on. Re-lube the chain."}}, "junctions": [[7.05499, 80.53443, 203, 165, [210], "Bear left onto the Dimbula road, towards Kadiyanlena. Straight on goes back into town.", "Bear left."], [7.04507, 80.53948, 126, 90, [120], "The Dimbula road bends left. Don't carry straight on.", "Bend left."], [7.016, 80.58693, 25, 105, [330], "Keep right on the main road.", "Keep right."], [7.01499, 80.59451, 35, 120, [330], "T-junction ahead. Turn right.", "Turn right."], [6.98818, 80.60184, 300, 255, [330], "Bear left. The road to the right isn't ours.", "Bear left."], [6.96999, 80.60848, 216, 195, [225], "Fork ahead. Keep left.", "Keep left."], [6.96423, 80.6092, 139, 135, [150], "Another fork. Keep left again.", "Keep left."], [6.96422, 80.62008, 97, 195, [15, 120, 255], "Five roads meet here. Take the sharp right, still the Dimbula road. Not the gentle right.", "Sharp right."], [6.94753, 80.63001, 161, 105, [285], "At the main road, the A7, turn left for Talawakele. Right goes to Hatton.", "Left on the A7."], [6.93824, 80.66147, 190, 194, [109], "In Talawakele, stay on the A7 towards Nuwara Eliya. Ignore the Kotmale road.", "Stay on the A7."], [6.92519, 80.68804, 74, 105, [45], "Fork ahead. Keep right on the A7.", "Keep right."], [6.92835, 80.6942, 75, 15, [135], "T-junction. Turn left, staying on the A7.", "Turn left."], [6.93624, 80.69525, 357, 15, [345], "Fork ahead. Keep right on the A7.", "Keep right."], [6.93123, 80.7152, 61, 105, [0], "Bear right on the A7, not left.", "Bear right."], [6.93038, 80.71792, 95, 75, [105], "Fork. Take the left, the Radella shortcut to Nuwara Eliya. Straight on through Nanu Oya works too, it's just longer.", "Left for the shortcut.", 1], [6.94845, 80.7706, 88, 45, [120], "Bear left into Nuwara Eliya.", "Bear left."], [6.96074, 80.76926, 2, 285, [105], "T-junction with the A5. Turn left into town for fuel. Lake Gregory is to the right; we'll come back to it.", "Left into town."], [6.96775, 80.76754, 177, 105, [255], "At the roundabout, take the Badulla road, the A5, towards Lake Gregory.", "Badulla road."], [6.94645, 80.79121, 172, 150, [180], "Bear left, staying on the A5.", "Bear left."], [6.92061, 80.82899, 192, 165, [180], "Keep left on the A5.", "Keep left."], [6.91686, 80.83131, 142, 180, [165], "Fork ahead. Take the right-hand road to Ambewela and Horton Plains. The left one carries on to Welimada.", "Right for Ambewela."], [6.87817, 80.81367, 299, 210, [315], "Turn left for Pattipola. Straight on isn't ours.", "Left for Pattipola."], [6.80226, 80.80748, 180, 195, [270], "At Farr Inn, keep straight for Ohiya. The right turn is the visitor centre car park.", "Straight for Ohiya."]]}, "3": {"brief": "Merry Christmas! Last day: about 162 kilometres home. It's the wettest day, so raincoats on from the start, and fill up in Welimada.", "end": "About 20 minutes to Kurunegala. Home stretch!", "lines": {"Rahangala Edge": {"say": "Last day! Raincoats on from the start."}, "Welimada": {"leave": "Leave Welimada on the A5, signposted Nuwara Eliya. Not the Bandarawela road."}, "Nuwara Eliya": {"leave": "Leave town on the Kandy road, the A5. It's downhill for a long while, so use the engine brake."}, "Ramboda Falls": {"say": "Ramboda Falls. Breakfast with a view, on Christmas Day no less."}, "Gampola": {"leave": "Leaving Gampola: follow the signs for Kandy, the A5. Not Nawalapitiya; we've done that one."}, "Kandy": {"say": "Kandy. Welcome to the one-way maze. Follow the signs for Katugastota and Kurunegala; I'll speak up again at Katugastota."}, "Kurunegala": {"say": "Kurunegala! You're home. Three days, about 370 kilometres, and zero wrong turns. Well, almost."}}, "junctions": [[6.8315, 80.89662, 66, 345, [150], "T-junction ahead. Turn left for Welimada.", "Left for Welimada."], [6.8691, 80.91955, 12, 330, [30], "Fork ahead. Keep left for Welimada.", "Keep left."], [6.90394, 80.91257, 329, 225, [30], "T-junction with the A5. Turn left into Welimada.", "Turn left."], [6.90862, 80.83772, 313, 0, [270], "Keep right on the A5.", "Keep right."], [6.92648, 80.82485, 36, 15, [60], "Keep left on the A5.", "Keep left."], [6.93423, 80.80579, 310, 330, [300], "Fork ahead. Keep right on the A5.", "Keep right."], [6.94629, 80.79209, 2, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [6.95633, 80.77711, 272, 315, [210], "Keep right on the A5, past Lake Gregory.", "Keep right."], [6.96757, 80.76754, 0, 285, [90], "At the roundabout, take the Kandy road, the A5.", "Kandy road."], [6.97127, 80.76704, 345, 330, [0], "Keep left at the fork, still the A5 to Kandy.", "Keep left."], [7.12321, 80.59908, 1, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [7.13096, 80.59044, 236, 270, [210], "Keep right on the A5.", "Keep right."], [7.16302, 80.57285, 329, 210, [15], "T-junction in Gampola. Turn left.", "Turn left."], [7.16677, 80.57227, 23, 0, [300], "At the roundabout, follow the Kandy road, the A5.", "Kandy road."], [7.18205, 80.5829, 351, 45, [300], "Keep right on the Kandy road.", "Keep right."], [7.26412, 80.59294, 355, 90, [0], "At Peradeniya junction, turn right onto the A1 for Kandy.", "Right for Kandy."], [7.32221, 80.62496, 286, 270, [315], "At Katugastota, keep left onto the Galagedara road, the A10, for Kurunegala. Right is the A9 to Matale.", "Keep left for Kurunegala."]]}};
+var GUIDE = {"1": {"brief": "Good morning! Day 1: about 83 kilometres to Nawalapitiya, with waterfalls most of the way. It's a Poya day, so expect pilgrims and closed shops. Headlight on. Let's go.", "end": "About 20 minutes to the guest house. Nearly there.", "lines": {"Polgahawela Railway Station": {"say": "We're off! Full tank, headlight on, sense of adventure switched on."}, "Kegalle": {"leave": "From Kegalle, follow the signs for Bulathkohupitiya, the A21."}, "Bulathkohupitiya": {"leave": "Next, the Dedugala road. It's the left turn in town. Waterfalls ahead, lots of them."}, "Nalagana Ella": {"say": "Nalagana Ella just ahead. Breakfast stop! It's about 300 metres' walk from the road."}, "Palampitiya viewpoint": {"say": "Palampitiya viewpoint, on a hairpin. Snack time with a view. Stay behind the rail; gravity is undefeated."}, "Nawalapitiya town": {"leave": "Leave town on the Gampola road, then keep right for Harangala. Bed is close."}, "Vilaniya Guest House": {"say": "Vilaniya Guest House. That's Day 1 done! Lunch in the garden, well earned."}}, "junctions": [[7.23086, 80.35068, 46, 120, [345], "T-junction ahead. Turn right, staying on the road to Bulathkohupitiya.", "Turn right here."], [7.19961, 80.36074, 195, 150, [135], "The road splits into two lefts. Take the gentler one, the main road to Bulathkohupitiya.", "Gentle left, main road."], [7.17413, 80.36192, 205, 135, [285], "T-junction ahead. Turn left for Bulathkohupitiya.", "Turn left here."], [7.10406, 80.33564, 195, 135, [225], "In Bulathkohupitiya, turn left onto the Dedugala road, then keep right. Straight on goes to Karawanella.", "Left for Dedugala."], [7.08164, 80.46898, 63, 90, [15, 150], "Four-way junction at Dolosbage. Keep slightly right on the main road. Not the left, and not the sharp right.", "Slight right, main road."], [7.07929, 80.4787, 63, 345, [135], "The main road swings left here. Go left, not right.", "Left here."], [7.08431, 80.50496, 137, 165, [105], "The road forks. Keep right.", "Keep right."], [7.08243, 80.5205, 123, 225, [90], "Turn right for Nawalapitiya. Straight on goes to Gampola.", "Right for Nawalapitiya."], [7.07416, 80.53412, 32, 60, [45], "Fork ahead. Keep right, into Nawalapitiya.", "Keep right."], [7.05919, 80.53797, 40, 60, [45], "Keep right onto the Harangala road for the guest house. Left stays on the Gampola road.", "Keep right."]], "si": {"brief": "සුබ උදෑසනක්! පළවෙනි දවස: නාවලපිටියට කිලෝමීටර් අසූ තුනක් විතර, ගොඩක් දුරට දිය ඇලි. අද පෝය නිසා වන්දනාකරුවෝ වැඩියි, කඩ වහලා ඇති. ලයිට් එක දාගන්න. යමු.", "end": "නවාතැනට තව විනාඩි විස්සක් විතර. ළඟටම ආවා.", "pois": {"Polgahawela Railway Station": {"n": "පොල්ගහවෙල දුම්රිය ස්ථානය", "note": "ටැංකිය පුරවලා, ලයිට් එක දාගෙන පටන් ගන්න. හයයි විස්සට විතර වෙනකම් තාම එළිය මදි.", "say": "අපි පිටත් වුණා! ටැංකිය පිරිලා, ලයිට් එක දාලා, වික්‍රමයටත් ලෑස්තියි."}, "Kegalle": {"n": "කෑගල්ල", "note": "ඉන්ධන පුරවගන්න. උදේ කෑම ගෙනාවේ නැත්නම් බේකරියකින් ගන්න.", "leave": "කෑගල්ලෙන් බුලත්කොහුපිටිය කියලා පුවරු තියෙන ඒ විසි එක පාරට යන්න."}, "Bulathkohupitiya": {"n": "බුලත්කොහුපිටිය", "note": "අන්තිම ලොකු නගරය. පලම්පිටියේ කඩ නැති නිසා කෑම ටිකකුයි, වතුර ලීටර් දෙකකුයි මෙතනින් ගන්න.", "leave": "ඊළඟට දැදුගල පාර. නගරයේදී වමට හැරෙන පාර ඒක. ඉස්සරහට දිය ඇලි ගොඩයි."}, "Kalupahanawatte Ella": {"n": "කළුපහණවත්තේ ඇල්ල", "note": "බුලත්කොහුපිටියෙන් කිලෝමීටර් පහක් විතර එහායින්, පාර අයිනේ පොඩි ඇල්ලක්."}, "Rikili Ella": {"n": "රිකිලි ඇල්ල", "note": "උස ඇල්ලක්. ඒකේ උඩ කොටස පාරේ ඉඳන් පේනවා."}, "Nalagana Ella": {"n": "නලගන ඇල්ල", "note": "පාරේ ඉඳන් මීටර් තුන්සීයක් විතර ඇවිදින්න ඕනේ, පොඩි ප්‍රවේශ ගාස්තුවක් තියෙනවා. උදේ කෑම මෙතන.", "say": "නලගන ඇල්ල ළඟයි. උදේ කෑම වෙලාව! පාරේ ඉඳන් මීටර් තුන්සීයක් විතර ඇවිදින්න ඕනේ."}, "Rukmal Ella": {"n": "රුක්මල් ඇල්ල", "note": "පාර අයිනේම, පාරට යටින් ගලන ඇල්ලක්. විනාඩි දහයක නැවතුමක්."}, "Dedugala old town": {"n": "පරණ දැදුගල නගරය", "note": "පරණ නගරය දැන් ගොඩක් දුරට පාළුයි."}, "Palampitiya viewpoint": {"n": "පලම්පිටිය නැරඹුම් ස්ථානය", "note": "කොණ්ඩකටු වංගුවක තියෙන නැරඹුම් ස්ථානයක්. සම්පූර්ණයෙන් වැට ගහලා නැති නිසා වැටට පිටිපස්සෙන්ම ඉන්න.", "say": "පලම්පිටිය නැරඹුම් ස්ථානය, කොණ්ඩකටු වංගුවක. දර්ශනයත් එක්ක කෑම ටිකක් කන්න වෙලාව. වැටට පිටිපස්සෙන්ම ඉන්න, ගුරුත්වාකර්ෂණය කවදාවත් පරදින්නේ නෑ."}, "Windsor Forest Falls": {"n": "වින්ඩ්සර් ෆොරස්ට් ඇල්ල", "note": "දැදුගල දොලොස්බාගේ පාර අයිනේ ඇල්ලක්."}, "Dolosbage": {"n": "දොලොස්බාගේ", "note": "මහනුවර දිස්ත්‍රික් මායිමේ තේ වතු. දිගු බැස්ම මෙතනින් පටන් ගන්නවා, අඩු ගියරයකින් බහින්න."}, "Nawalapitiya town": {"n": "නාවලපිටිය නගරය", "note": "දවල් කෑම පැකට්, අද රෑ කෑම, හෙට උදේ කෑම ගන්න. පෝය නිසා මස් කඩ වහලා.", "leave": "ගම්පොළ පාරෙන් නගරයෙන් එළියට ගිහින්, හරංගලට දකුණට තියාගන්න. නවාතැන ළඟයි."}, "Vilaniya Guest House": {"n": "විලානිය නවාතැන", "note": "පළවෙනි රෑ. දවල් කෑම ගෙවත්තේ කන්න.", "say": "විලානිය නවාතැන. පළවෙනි දවස ඉවරයි! දවල් කෑම ගෙවත්තේ, හොඳටම හම්බ කරගත්ත එකක්."}}, "junctions": [["ටී හන්දියක් එනවා. දකුණට හැරිලා බුලත්කොහුපිටිය පාරේම යන්න.", "මෙතනින් දකුණට."], ["පාර වමට දෙකට බෙදෙනවා. ඒ දෙකෙන් හෙමින් වමට යන ප්‍රධාන පාරේ, බුලත්කොහුපිටිය පැත්තට යන්න.", "හෙමින් වමට, ප්‍රධාන පාරේ."], ["ටී හන්දියක් එනවා. බුලත්කොහුපිටියට වමට හැරෙන්න.", "මෙතනින් වමට."], ["බුලත්කොහුපිටිය නගරයේදී දැදුගල පාරට වමට හැරිලා, ඊට පස්සේ දකුණට තියාගන්න. කෙළින්ම ගියොත් කරවනැල්ලට යනවා.", "දැදුගලට වමට."], ["දොලොස්බාගේ හතරමං හන්දිය. ප්‍රධාන පාරේ පොඩ්ඩක් දකුණට තියාගන්න. වමට නෙවෙයි, තද දකුණටත් නෙවෙයි.", "පොඩ්ඩක් දකුණට, ප්‍රධාන පාරේ."], ["ප්‍රධාන පාර මෙතනින් වමට හැරෙනවා. වමට යන්න, දකුණට නෙවෙයි.", "මෙතනින් වමට."], ["පාර දෙකට බෙදෙනවා. දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["නාවලපිටියට දකුණට හැරෙන්න. කෙළින්ම ගියොත් ගම්පොළට යනවා.", "නාවලපිටියට දකුණට."], ["පාර දෙකට බෙදෙනවා. දකුණට තියාගෙන නාවලපිටියට යන්න.", "දකුණට තියාගන්න."], ["නවාතැනට හරංගල පාරට දකුණට තියාගන්න. වම් පාර ගම්පොළ පාරමයි.", "දකුණට තියාගන්න."]]}}, "2": {"brief": "Morning! Day 2 is the big one: about 123 kilometres, and the Horton Plains counter closes at 4. Breakfast at Kadiyanlena. Keep the raincoats where you can reach them.", "end": "About 20 minutes to Rahangala Edge. Warm layers are calling.", "lines": {"Vilaniya Guest House": {"leaveBy": "06:45", "leave": "Head for Nawalapitiya, then bear left onto the Dimbula road. Breakfast at Kadiyanlena."}, "Kadiyanlena Falls": {"say": "Kadiyanlena Falls coming up. Breakfast time. Check the water before you bathe; waterfalls don't do refunds."}, "Nuwara Eliya town": {"say": "Nuwara Eliya. Last fuel before Horton Plains, so fill up. Buy lunch and snacks too.", "leave": "From town, take the Badulla road to Lake Gregory."}, "Lake Gregory": {"leave": "Moon Plains next. Follow the signs; it's up behind the lake."}, "Moon Plains (Mini World's End)": {"leaveBy": "13:45", "leave": "Back down to the Badulla road, then on towards Ambewela."}, "Horton Plains · Pattipola entrance": {"say": "Horton Plains entrance. Two entry tickets and one for the bike. The counter closes at 4."}, "Ohiya": {"say": "Ohiya. Steep descent from here. Watch for sambar deer; they don't use indicators."}, "Rahangala Edge": {"say": "Rahangala Edge. Day 2 done, and what a day! It gets cold tonight, so warm layers on. Re-lube the chain."}}, "junctions": [[7.05499, 80.53443, 203, 165, [210], "Bear left onto the Dimbula road, towards Kadiyanlena. Straight on goes back into town.", "Bear left."], [7.04507, 80.53948, 126, 90, [120], "The Dimbula road bends left. Don't carry straight on.", "Bend left."], [7.016, 80.58693, 25, 105, [330], "Keep right on the main road.", "Keep right."], [7.01499, 80.59451, 35, 120, [330], "T-junction ahead. Turn right.", "Turn right."], [6.98818, 80.60184, 300, 255, [330], "Bear left. The road to the right isn't ours.", "Bear left."], [6.96999, 80.60848, 216, 195, [225], "Fork ahead. Keep left.", "Keep left."], [6.96423, 80.6092, 139, 135, [150], "Another fork. Keep left again.", "Keep left."], [6.96422, 80.62008, 97, 195, [15, 120, 255], "Five roads meet here. Take the sharp right, still the Dimbula road. Not the gentle right.", "Sharp right."], [6.94753, 80.63001, 161, 105, [285], "At the main road, the A7, turn left for Talawakele. Right goes to Hatton.", "Left on the A7."], [6.93824, 80.66147, 190, 194, [109], "In Talawakele, stay on the A7 towards Nuwara Eliya. Ignore the Kotmale road.", "Stay on the A7."], [6.92519, 80.68804, 74, 105, [45], "Fork ahead. Keep right on the A7.", "Keep right."], [6.92835, 80.6942, 75, 15, [135], "T-junction. Turn left, staying on the A7.", "Turn left."], [6.93624, 80.69525, 357, 15, [345], "Fork ahead. Keep right on the A7.", "Keep right."], [6.93123, 80.7152, 61, 105, [0], "Bear right on the A7, not left.", "Bear right."], [6.93038, 80.71792, 95, 75, [105], "Fork. Take the left, the Radella shortcut to Nuwara Eliya. Straight on through Nanu Oya works too, it's just longer.", "Left for the shortcut.", 1], [6.94845, 80.7706, 88, 45, [120], "Bear left into Nuwara Eliya.", "Bear left."], [6.96074, 80.76926, 2, 285, [105], "T-junction with the A5. Turn left into town for fuel. Lake Gregory is to the right; we'll come back to it.", "Left into town."], [6.96775, 80.76754, 177, 105, [255], "At the roundabout, take the Badulla road, the A5, towards Lake Gregory.", "Badulla road."], [6.94645, 80.79121, 172, 150, [180], "Bear left, staying on the A5.", "Bear left."], [6.92061, 80.82899, 192, 165, [180], "Keep left on the A5.", "Keep left."], [6.91686, 80.83131, 142, 180, [165], "Fork ahead. Take the right-hand road to Ambewela and Horton Plains. The left one carries on to Welimada.", "Right for Ambewela."], [6.87817, 80.81367, 299, 210, [315], "Turn left for Pattipola. Straight on isn't ours.", "Left for Pattipola."], [6.80226, 80.80748, 180, 195, [270], "At Farr Inn, keep straight for Ohiya. The right turn is the visitor centre car park.", "Straight for Ohiya."]], "si": {"brief": "සුබ උදෑසනක්! අද තමයි ලොකුම දවස: කිලෝමීටර් එකසිය විසි තුනක් විතර. හෝර්ටන් තැන්න ටිකට් කවුළුව හවස හතරට වහනවා. උදේ කෑම කඩියන්ලෙනදී. වැහි කබා අතට ගන්න පුළුවන් තැනක තියාගන්න.", "end": "රහංගල එජ් එකට තව විනාඩි විස්සක් විතර. උණුසුම් ඇඳුම් බලාගෙන ඉන්නවා.", "pois": {"Vilaniya Guest House": {"n": "විලානිය නවාතැන", "note": "උදේ හයයි හතළිස් පහට පිටත් වෙන්න. හෝර්ටන් තැන්න ටිකට් කවුළුව හවස හතරට වහනවා.", "leave": "නාවලපිටිය පැත්තට ගිහින්, දිඹුල පාරට වමට හැරෙන්න. උදේ කෑම කඩියන්ලෙනදී."}, "Kadiyanlena Falls": {"n": "කඩියන්ලෙන ඇල්ල", "note": "උදේ කෑම මෙතන. තේ වත්ත හරහා මීටර් දෙසීයක් ඇවිදලා පහළ වළට යන්න. නාන්න කලින් වතුරේ වේගය බලන්න.", "say": "කඩියන්ලෙන ඇල්ල ළඟයි. උදේ කෑම වෙලාව. නාන්න කලින් වතුර බලන්න, දිය ඇලි සල්ලි ආපහු දෙන්නේ නෑ."}, "Devon Falls viewpoint": {"n": "ඩෙවොන් ඇල්ල නැරඹුම් ස්ථානය", "note": "ඒ හත පාර අයිනේ නැරඹුම් ස්ථානයක්."}, "St Clair's Falls viewpoint": {"n": "ශාන්ත ක්ලෙයාර් ඇල්ල නැරඹුම් ස්ථානය", "note": "මෙහෙ තියෙන පළලම ඇල්ල."}, "Talawakele": {"n": "තලවාකැලේ", "note": "ඒ හත පාරේ තේ නගරයක්. අද වන්දනා බස් වැඩි ඇති."}, "Nuwara Eliya town": {"n": "නුවරඑළිය නගරය", "note": "හෝර්ටන් තැන්නටයි ඕහියටයි කලින් අන්තිම ඉන්ධන හල මෙතන. දවල් කෑම, පෙට්ටිවල කෑම, අද රෑට ඕන දේවලුත් ගන්න. පොලිතීන් එපා.", "say": "නුවරඑළිය. හෝර්ටන් තැන්නට කලින් අන්තිම ඉන්ධන හල, ටැංකිය පුරවගන්න. දවල් කෑමයි කෑම ටිකකුයි ගන්න.", "leave": "නගරයෙන් බදුල්ල පාරෙන් ග්‍රෙගරි වැවට යන්න."}, "Lake Gregory": {"n": "ග්‍රෙගරි වැව", "note": "වැව ළඟ දවල් කෑම කන්න.", "leave": "ඊළඟට මූන් ප්ලේන්ස්. පුවරු බලාගෙන යන්න, වැවට පිටිපස්සෙන් උඩට."}, "Moon Plains (Mini World's End)": {"n": "මූන් ප්ලේන්ස්, පුංචි ලෝකාන්තය", "note": "බයික් එක ගේට්ටුව ළඟ නවත්තලා අනිවාර්ය ජීප් එකේ යන්න. දවල් එකයි හතළිස් පහට පිටත් වෙන්න.", "leave": "ආපහු බදුල්ල පාරට බැහැලා අඹේවෙල පැත්තට යන්න."}, "Ambewela grasslands": {"n": "අඹේවෙල තණබිම්", "note": "හෝර්ටන් තැන්න වගේම පේන කිරි ගොවිපළ ප්‍රදේශයක්."}, "Pattipola station": {"n": "පට්ටිපොළ දුම්රිය ස්ථානය", "note": "ලංකාවේ උසම දුම්රිය ස්ථානය."}, "Horton Plains · Pattipola entrance": {"n": "හෝර්ටන් තැන්න, පට්ටිපොළ පිවිසුම", "note": "ප්‍රවේශ ටිකට් දෙකකුයි වාහන ටිකට් එකකුයි ගන්න. කවුළුව හවස හතරට වහනවා. පොලිතීන් තියෙනවද කියලා බෑග් පරීක්ෂා කරනවා.", "say": "හෝර්ටන් තැන්න පිවිසුම. ප්‍රවේශ ටිකට් දෙකකුයි බයික් එකට එකකුයි ගන්න. කවුළුව හවස හතරට වහනවා.", "dl": "මේ වේගෙන් ගියොත් හෝර්ටන් තැන්න පිවිසුමට යන්නේ {eta} විතර. ටිකට් කවුළුව වහන්නේ {dl}. ඊළඟ අත්‍යවශ්‍ය නැති නැවතුම මඟ අරින්න, නැත්නම් වැලිමඩ හරහා උද්‍යානය වටේ යන්න."}, "Farr Inn visitor centre": {"n": "ෆාර් ඉන් නරඹන්නන්ගේ මධ්‍යස්ථානය", "note": "ලෝකාන්තයට යන අඩිපාර මෙතනින් පටන් ගන්නවා, ඒත් අද ඒකට වෙලාවක් නෑ."}, "Ohiya pine road": {"n": "ඕහිය පයිනස් පාර", "note": "බොරලන්දට බහින පාර දිගේ පයිනස් ගස් පේළි."}, "Ohiya": {"n": "ඕහිය", "note": "තද බැස්මක්. ගෝනුන් ගැන ප්‍රවේසම් වෙලා වේගය අඩු කරගන්න.", "say": "ඕහිය. මෙතනින් තද බැස්මක්. ගෝනුන් ගැන ප්‍රවේසම් වෙන්න, එයාලා සිග්නල් දාන්නේ නෑ."}, "Rahangala Edge": {"n": "රහංගල එජ්", "note": "දෙවෙනි රෑ. සීතල වැඩියි, උණුසුම් ඇඳුම් අඳින්න. අද රෑ චේන් එකට තෙල් දාන්න.", "say": "රහංගල එජ්. දෙවෙනි දවසත් ඉවරයි, මොන දවසක්ද! අද රෑ සීතලයි, උණුසුම් ඇඳුම් අඳින්න. චේන් එකට තෙල් දාන්න අමතක කරන්න එපා."}}, "junctions": [["කඩියන්ලෙන පැත්තට දිඹුල පාරට වමට හැරෙන්න. කෙළින්ම ගියොත් ආපහු නගරයට යනවා.", "වමට හැරෙන්න."], ["දිඹුල පාර වමට වංගු වෙනවා. කෙළින්ම යන්න එපා.", "වංගුවේ වමට."], ["ප්‍රධාන පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["ටී හන්දියක් එනවා. දකුණට හැරෙන්න.", "දකුණට හැරෙන්න."], ["වමට තියාගන්න. දකුණු පැත්තේ පාර අපේ නෙවෙයි.", "වමට තියාගන්න."], ["පාර දෙකට බෙදෙනවා. වමට තියාගන්න.", "වමට තියාගන්න."], ["ආයෙත් පාර දෙකට බෙදෙනවා. ආයෙත් වමට තියාගන්න.", "වමට තියාගන්න."], ["මෙතන පාරවල් පහක් එකතු වෙනවා. තද දකුණට හැරෙන්න, ඒකත් දිඹුල පාරමයි. පොඩි දකුණට නෙවෙයි.", "තද දකුණට."], ["ප්‍රධාන පාරට, ඒ හත පාරට, තලවාකැලේ පැත්තට වමට හැරෙන්න. දකුණට ගියොත් හැටන් යනවා.", "ඒ හත පාරට වමට."], ["තලවාකැලේ නගරයේදී නුවරඑළිය පැත්තට ඒ හත පාරේම යන්න. කොත්මලේ පාර ගණන් ගන්න එපා.", "ඒ හත පාරේම යන්න."], ["පාර දෙකට බෙදෙනවා. ඒ හත පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["ටී හන්දියක්. ඒ හත පාරේම ඉන්න, වමට හැරෙන්න.", "වමට හැරෙන්න."], ["පාර දෙකට බෙදෙනවා. ඒ හත පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["ඒ හත පාරේ දකුණට තියාගන්න, වමට නෙවෙයි.", "දකුණට තියාගන්න."], ["පාර දෙකට බෙදෙනවා. වම් පාර තමයි නුවරඑළියට යන රදැල්ල කෙටි පාර. කෙළින්ම නානුඔය හරහා ගියත් කමක් නෑ, ටිකක් දුරයි.", "කෙටි පාරට වමට."], ["නුවරඑළියට වමට තියාගන්න.", "වමට තියාගන්න."], ["ඒ පහ පාරට ටී හන්දියක්. ඉන්ධන ගහන්න නගරයට වමට හැරෙන්න. ග්‍රෙගරි වැව දකුණු පැත්තේ, අපි ආපහු ඒකට එනවා.", "නගරයට වමට."], ["වටරවුමේදී බදුල්ල පාරට, ඒ පහ පාරට, ග්‍රෙගරි වැව පැත්තට යන්න.", "බදුල්ල පාරට."], ["ඒ පහ පාරේම ඉන්න, වමට තියාගන්න.", "වමට තියාගන්න."], ["ඒ පහ පාරේ වමට තියාගන්න.", "වමට තියාගන්න."], ["පාර දෙකට බෙදෙනවා. අඹේවෙල, හෝර්ටන් තැන්න පැත්තට දකුණු පැත්තේ පාරට යන්න. වම් පාර වැලිමඩට යනවා.", "අඹේවෙලට දකුණට."], ["පට්ටිපොළට වමට හැරෙන්න. කෙළින්ම තියෙන පාර අපේ නෙවෙයි.", "පට්ටිපොළට වමට."], ["ෆාර් ඉන් ළඟදී ඕහියට කෙළින්ම යන්න. දකුණට හැරෙන්නේ නරඹන්නන්ගේ මධ්‍යස්ථානයේ වාහන නවත්තන තැනට.", "ඕහියට කෙළින්ම."]]}}, "3": {"brief": "Merry Christmas! Last day: about 162 kilometres home. It's the wettest day, so raincoats on from the start, and fill up in Welimada.", "end": "About 20 minutes to Kurunegala. Home stretch!", "lines": {"Rahangala Edge": {"say": "Last day! Raincoats on from the start."}, "Welimada": {"leave": "Leave Welimada on the A5, signposted Nuwara Eliya. Not the Bandarawela road."}, "Nuwara Eliya": {"leave": "Leave town on the Kandy road, the A5. It's downhill for a long while, so use the engine brake."}, "Ramboda Falls": {"say": "Ramboda Falls. Breakfast with a view, on Christmas Day no less."}, "Gampola": {"leave": "Leaving Gampola: follow the signs for Kandy, the A5. Not Nawalapitiya; we've done that one."}, "Kandy": {"say": "Kandy. Welcome to the one-way maze. Follow the signs for Katugastota and Kurunegala; I'll speak up again at Katugastota."}, "Kurunegala": {"say": "Kurunegala! You're home. Three days, about 370 kilometres, and zero wrong turns. Well, almost."}}, "junctions": [[6.8315, 80.89662, 66, 345, [150], "T-junction ahead. Turn left for Welimada.", "Left for Welimada."], [6.8691, 80.91955, 12, 330, [30], "Fork ahead. Keep left for Welimada.", "Keep left."], [6.90394, 80.91257, 329, 225, [30], "T-junction with the A5. Turn left into Welimada.", "Turn left."], [6.90862, 80.83772, 313, 0, [270], "Keep right on the A5.", "Keep right."], [6.92648, 80.82485, 36, 15, [60], "Keep left on the A5.", "Keep left."], [6.93423, 80.80579, 310, 330, [300], "Fork ahead. Keep right on the A5.", "Keep right."], [6.94629, 80.79209, 2, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [6.95633, 80.77711, 272, 315, [210], "Keep right on the A5, past Lake Gregory.", "Keep right."], [6.96757, 80.76754, 0, 285, [90], "At the roundabout, take the Kandy road, the A5.", "Kandy road."], [6.97127, 80.76704, 345, 330, [0], "Keep left at the fork, still the A5 to Kandy.", "Keep left."], [7.12321, 80.59908, 1, 315, [15], "The A5 bears left here. Don't go straight.", "Bear left."], [7.13096, 80.59044, 236, 270, [210], "Keep right on the A5.", "Keep right."], [7.16302, 80.57285, 329, 210, [15], "T-junction in Gampola. Turn left.", "Turn left."], [7.16677, 80.57227, 23, 0, [300], "At the roundabout, follow the Kandy road, the A5.", "Kandy road."], [7.18205, 80.5829, 351, 45, [300], "Keep right on the Kandy road.", "Keep right."], [7.26412, 80.59294, 355, 90, [0], "At Peradeniya junction, turn right onto the A1 for Kandy.", "Right for Kandy."], [7.32221, 80.62496, 286, 270, [315], "At Katugastota, keep left onto the Galagedara road, the A10, for Kurunegala. Right is the A9 to Matale.", "Keep left for Kurunegala."]], "si": {"brief": "සුබ නත්තලක්! අන්තිම දවස: ගෙදරට කිලෝමීටර් එකසිය හැට දෙකක් විතර. අද තමයි වැඩිපුරම වහින දවස, ඒ නිසා මුල ඉඳන්ම වැහි කබා අඳින්න. වැලිමඩදී ටැංකිය පුරවගන්න.", "end": "කුරුණෑගලට තව විනාඩි විස්සක් විතර. ගෙදර පාර!", "pois": {"Rahangala Edge": {"n": "රහංගල එජ්", "note": "මුල ඉඳන්ම වැහි කබා අඳින්න. අද තමයි වැඩිපුරම වහින දවස.", "say": "අන්තිම දවස! මුල ඉඳන්ම වැහි කබා අඳින්න."}, "Welimada": {"n": "වැලිමඩ", "note": "කිලෝමීටර් එකසිය හැත්තෑවක ගෙදර ගමනට ටැංකිය පුරවගන්න.", "leave": "නුවරඑළිය කියලා පුවරු තියෙන ඒ පහ පාරෙන් වැලිමඩින් පිටත් වෙන්න. බණ්ඩාරවෙල පාර නෙවෙයි."}, "Nuwara Eliya": {"n": "නුවරඑළිය", "note": "වැලිමඩදී ඉන්ධන ගැහුවේ නැත්නම් මෙතනින් ගහගන්න.", "leave": "මහනුවර පාරෙන්, ඒ පහ පාරෙන් නගරයෙන් පිටත් වෙන්න. ගොඩක් දුරට බැස්ම, අඩු ගියරයකින් බහින්න."}, "Labookellie tea centre": {"n": "ලබුකැලේ තේ මධ්‍යස්ථානය", "note": "ඒ පහ පාර අයිනේ තේ මධ්‍යස්ථානයක්."}, "Ramboda Falls": {"n": "රඹොඩ ඇල්ල", "note": "දර්ශනයත් එක්ක උදේ කෑම කන්න.", "say": "රඹොඩ ඇල්ල. දර්ශනයත් එක්ක උදේ කෑම, ඒකත් නත්තල් දවසේ."}, "Glenloch tea factory": {"n": "ග්ලෙන්ලොක් තේ කර්මාන්තශාලාව", "note": "පාර අයිනේ තේ කර්මාන්තශාලාවක්."}, "Gampola": {"n": "ගම්පොළ", "note": "පරක්කු නම් දවල් කෑම මහනුවරින් ගන්න.", "leave": "ගම්පොළින් පිටත් වෙද්දී මහනුවර කියලා පුවරු තියෙන ඒ පහ පාරට යන්න. නාවලපිටිය නෙවෙයි, ඒක අපි ඉවර කළා."}, "Peradeniya Botanic Gardens": {"n": "පේරාදෙණිය උද්භිද උද්‍යානය", "note": "පාර අයිනේ රාජකීය උද්‍යානය."}, "Kandy": {"n": "මහනුවර", "note": "නගරයේ වාහන තදබදය බලාපොරොත්තු වෙන්න.", "say": "මහනුවර. එක පැත්තට යන පාරවල ලෝකෙට සාදරයෙන් පිළිගන්නවා. කටුගස්තොට, කුරුණෑගල කියලා පුවරු බලාගෙන යන්න. කටුගස්තොටදී මං ආයෙත් කියන්නම්."}, "Mawathagama": {"n": "මාවතගම", "note": "තව කිලෝමීටර් දහයක් විතර."}, "Kurunegala": {"n": "කුරුණෑගල", "note": "ගමනේ අවසානය.", "say": "කුරුණෑගල! ගෙදර ආවා. දවස් තුනක්, කිලෝමීටර් තුන්සිය හැත්තෑවක් විතර, එක පාරක්වත් පාර වැරදුණේ නෑ. හරි, ගොඩක් නම් නෑ."}}, "junctions": [["ටී හන්දියක් එනවා. වැලිමඩට වමට හැරෙන්න.", "වැලිමඩට වමට."], ["පාර දෙකට බෙදෙනවා. වැලිමඩට වමට තියාගන්න.", "වමට තියාගන්න."], ["ඒ පහ පාරට ටී හන්දියක්. වැලිමඩ නගරයට වමට හැරෙන්න.", "වමට හැරෙන්න."], ["ඒ පහ පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["ඒ පහ පාරේ වමට තියාගන්න.", "වමට තියාගන්න."], ["පාර දෙකට බෙදෙනවා. ඒ පහ පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["ඒ පහ පාර මෙතනින් වමට හැරෙනවා. කෙළින්ම යන්න එපා.", "වමට තියාගන්න."], ["ග්‍රෙගරි වැව පහු කරලා ඒ පහ පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["වටරවුමේදී මහනුවර පාරට, ඒ පහ පාරට යන්න.", "මහනුවර පාරට."], ["පාර දෙකට බෙදෙනවා. වමට තියාගන්න, මහනුවරට ඒ පහ පාරමයි.", "වමට තියාගන්න."], ["ඒ පහ පාර මෙතනින් වමට හැරෙනවා. කෙළින්ම යන්න එපා.", "වමට තියාගන්න."], ["ඒ පහ පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["ගම්පොළ නගරයේ ටී හන්දියක්. වමට හැරෙන්න.", "වමට හැරෙන්න."], ["වටරවුමේදී මහනුවර පාරට, ඒ පහ පාරට යන්න.", "මහනුවර පාරට."], ["මහනුවර පාරේ දකුණට තියාගන්න.", "දකුණට තියාගන්න."], ["පේරාදෙණිය හන්දියේදී මහනුවරට ඒ එක පාරට දකුණට හැරෙන්න.", "මහනුවරට දකුණට."], ["කටුගස්තොටදී කුරුණෑගලට ගලගෙදර පාරට, ඒ දහය පාරට වමට තියාගන්න. දකුණට ගියොත් මාතලේට යනවා.", "කුරුණෑගලට වමට තියාගන්න."]]}}};
 function prepGuide(day){
   var g = GUIDE[day.n] || {};
   day.brief = g.brief || ""; day.endLine = g.end || ""; day.noBreaks = !!g.noBreaks; day.fatigue = g.fatigue || "";
-  day.pois.forEach(function(p){ var x = (g.lines || {})[p.name]; if (x) { p.say = x.say; p.leave = x.leave; p.leaveBy = x.leaveBy; } });
+  day.si = g.si || {};
+  day.pois.forEach(function(p){ var x = (g.lines || {})[p.name]; if (x) { p.say = x.say; p.leave = x.leave; p.leaveBy = x.leaveBy; } var y = (day.si.pois || {})[p.name]; if (y) p.si = y; });
   day.junctions = (g.junctions || []).map(function(j, i){
     var xy = P(j[0], j[1]);
-    return {id: "j" + day.n + "-" + i, lat: j[0], lon: j[1], xy: xy, s: locate(day, xy).s, hd: j[2], out: j[3], alts: j[4], say: j[5], short: j[6], noCheck: !!j[7]};
+    return {id: "j" + day.n + "-" + i, lat: j[0], lon: j[1], xy: xy, s: locate(day, xy).s, hd: j[2], out: j[3], alts: j[4], say: j[5], short: j[6], noCheck: !!j[7], si: (day.si.junctions || [])[i] || null};
   }).sort(function(a, b){ return a.s - b.s; });
 }
 TRIP.days.forEach(prepGuide);
@@ -349,6 +353,7 @@ try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.
 S.set = Object.assign({mode:"saver", speed:30, voice:false}, S.set || {});
 if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";
 if (!S.set.guide) { S.set.guide = 1; S.set.voice = true; S.set.jokes = true; }
+if (!S.set.lang) S.set.lang = "si";   // instructions in Sinhala unless switched to English
 if (S.fat && S.fat.d !== localDate(new Date())) S.fat = null;   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
 function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour, fat:S.fat})); } catch(e) {} }
 
@@ -495,7 +500,7 @@ function checkAlerts(){
   const day = curDay(), h = heading(), today = localDate(new Date());
   const mem = S.set.mode === "replay" ? replayMem : S.alerted;
   // Leaving a stop: one line on which way to go
-  for (const p of day.pois) if (p.leave && mem[p.id] === today && where.s > p.s + 0.25 && dist(pos.xy, p.xy) > 0.25 && once("lv" + p.id)) { announce("Leaving " + p.name, p.leave, {card: p.leave, pid: null}); break; }
+  for (const p of day.pois) if (p.leave && mem[p.id] === today && where.s > p.s + 0.25 && dist(pos.xy, p.xy) > 0.25 && once("lv" + p.id)) { announce(T("Leaving " + p.name, pName(p) + " ඉඳන් යද්දී"), T(p.leave, p.si && p.si.leave || p.leave), {card: p.leave, pid: null}); break; }
   for (const p of day.pois) {
     if (p.k === "detour" || mem[p.id] === today) continue;
     const along = roadKm(day, where.s, p.s), straight = dist(pos.xy, p.xy);
@@ -506,7 +511,9 @@ function checkAlerts(){
       if (side === "behind you") continue;
       const head = (side === "right here" ? "Here: " : side === "ahead" ? "Ahead: " : "Look " + side.replace("on your ", "") + ": ") + p.name;
       banner = {html: esc(head) + "<small>" + esc(kmTxt(straight)) + " · " + esc(p.note) + "</small>", pid: p.id, t: Date.now()};
-      announce(head, (p.say || head + ". " + p.note) + (p.say ? "" : joke(p.k === "stop" ? "stop" : "sight", p.id))); renderAlert(); break;
+      const hs = (side === "right here" ? pName(p) + " මෙතනමයි" : side === "ahead" ? "ඉස්සරහින් " + pName(p) : (side === "on your left" ? "වම් පැත්ත බලන්න, " : "දකුණු පැත්ත බලන්න, ") + pName(p));
+      const own = SI() ? p.si && p.si.say : p.say;
+      announce(T(head, hs), (own || T(head + ". " + p.note, hs + ". " + (p.si ? p.si.note : p.note))) + (own ? "" : joke(p.k === "stop" ? "stop" : "sight", p.id))); renderAlert(); break;
     }
   }
 }
@@ -522,11 +529,11 @@ function deadlineWarn(day, s){
   const n = nowMin(), sp = S.set.speed;
   for (const p of day.pois) if (p.deadline && p.s > s) {
     const eta = n + minutes(day, s, p.s, sp);
-    if (eta > hhmm(p.deadline) - 15) return `You may miss the ${clock(hhmm(p.deadline))} counter at ${esc(p.name)} (arriving about ${clock(eta)}).<small>Skip the next optional stop, or go round the park via Welimada.</small>`;
+    if (eta > hhmm(p.deadline) - 15) { lastDL = {k: "dl", p, eta}; return `You may miss the ${clock(hhmm(p.deadline))} counter at ${esc(p.name)} (arriving about ${clock(eta)}).<small>Skip the next optional stop, or go round the park via Welimada.</small>`; }
   }
   const last = day.pois[day.pois.length - 1];
   const etaEnd = n + minutes(day, s, last.s, sp) + day.pois.filter(p => p.k === "stop" && p.s > s).reduce((a, p) => a + (p.stay || 0), 0);
-  if (last.s > s && etaEnd > hhmm(TRIP.sunset) - 20) return `At this pace you'll reach ${esc(last.name)} around ${clock(etaEnd)}, close to sunset (${clock(hhmm(TRIP.sunset))}).<small>Cut a stop short. Don't ride hill roads after dark.</small>`;
+  if (last.s > s && etaEnd > hhmm(TRIP.sunset) - 20) { lastDL = {k: "sun", p: last, eta: etaEnd}; return `At this pace you'll reach ${esc(last.name)} around ${clock(etaEnd)}, close to sunset (${clock(hhmm(TRIP.sunset))}).<small>Cut a stop short. Don't ride hill roads after dark.</small>`; }
   return null;
 }
 function renderAlert(){
@@ -696,16 +703,16 @@ document.addEventListener("click", e => {
   else if (b.id === "endExplore") { S.explore = null; save(); renderAlert(); }
   else if (b.id === "bannerX") { banner = null; renderAlert(); }
   else if (b.id === "hdrLoc" || b.id === "geoRetry") { getFix(true); }
-  else if (b.id === "voiceSw") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) speak("Voice on.", true); else try { speechSynthesis.cancel(); } catch(err) {} }
-  else if (b.id === "voiceTest") { speak("Hi! I'll call out junctions, waterfalls and the odd bad joke. In 200 metres, keep right.", true); }
+  else if (b.id === "voiceSw") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) speak(T("Voice on.", "මං කතා කරන්නම්."), true); else { try { speechSynthesis.cancel(); } catch(err) {} espStop(); } }
+  else if (b.id === "voiceTest") { speak(T("Hi! I'll call out junctions, waterfalls and the odd bad joke. In 200 metres, keep right.", "ආයුබෝවන්! හන්දි, දිය ඇලි, ඉඳහිට නරක විහිළුවකුත් මං කියන්නම්. මීටර් දෙසීයකින් දකුණට තියාගන්න."), true); }
   else if (b.id === "jokeBtn") { S.set.jokes = !S.set.jokes; save(); jokeLabel(); }
   else if (b.id === "notifyBtn") {
     if (S.set.notify) { S.set.notify = false; save(); notifyLabel(); }
-    else if ("Notification" in window) Notification.requestPermission().then(r => { S.set.notify = r === "granted"; save(); notifyLabel(); if (S.set.notify) notify("Notifications on", "I'll only ping you for things that matter."); });
+    else if ("Notification" in window) Notification.requestPermission().then(r => { S.set.notify = r === "granted"; save(); notifyLabel(); if (S.set.notify) notify(T("Notifications on", "දැනුම්දීම් ක්‍රියාත්මකයි"), T("I'll only ping you for things that matter.", "වැදගත් දේවල් ගැන විතරයි මං දැනුම් දෙන්නේ.")); });
   }
   else if (b.id === "rideBtn") startRide();
   else if (b.id === "blackBtn") enterPocket();
-  else if (b.id === "endRide") { endPocket(); speak("Pocket mode off.", true); }
+  else if (b.id === "endRide") { endPocket(); speak(T("Pocket mode off.", "තිරය ආපහු සාමාන්‍ය විදියට."), true); }
   else if (b.id === "wakeBtn") { S.set.wake = !S.set.wake; save(); wakeLabel(); setWake(); }
   else if (b.dataset.del) { if (S.delArm === b.dataset.del) { S.exp = S.exp.filter(x => x.id !== b.dataset.del); S.delArm = null; save(); } else S.delArm = b.dataset.del; money(); }
   else if (b.id === "copyBtn") {
@@ -726,7 +733,7 @@ $("expForm").addEventListener("submit", e => {
 function voiceLabel(){ const b = $("voiceSw"); b.textContent = S.set.voice ? "Voice on" : "Voice off"; b.setAttribute("aria-checked", !!S.set.voice); }
 function wakeLabel(){ const b = $("wakeBtn"), ok = "wakeLock" in navigator; b.textContent = ok ? "Keep screen on: " + (S.set.wake ? "on" : "off") : "Keep screen on: not supported"; b.setAttribute("aria-pressed", !!S.set.wake); b.disabled = !ok; }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { clearTimeout(gpsTimer); nextAt = 0; stopWatch(); hiddenAt = Date.now(); try { speechSynthesis.cancel(); } catch(e) {} return; }
+  if (document.hidden) { clearTimeout(gpsTimer); nextAt = 0; stopWatch(); hiddenAt = Date.now(); try { speechSynthesis.cancel(); } catch(e) {} espStop(); return; }
   if (hiddenAt && Date.now() - hiddenAt > 90000 && S.set.mode !== "replay") catchUp = true;
   if (pocket && !peeking) enterPocket();
   setWake();
@@ -737,6 +744,85 @@ addEventListener("claude:export", e => e.detail.setRows("#expList", S.exp.map(x 
 new ResizeObserver(() => { if ($("mapView").classList.contains("on")) drawMap(); }).observe($("mapSvg"));
 
 
+
+/* ---------- Sinhala: language switch, numbers and times in words, free voices ---------- */
+const SI = () => S.set.lang !== "en";
+const T = (en, si) => SI() ? si : en;
+const SI_U = ["", "එක", "දෙක", "තුන", "හතර", "පහ", "හය", "හත", "අට", "නවය", "දහය", "එකොළහ", "දොළහ", "දහතුන", "දාහතර", "පහළොව", "දහසය", "දාහත", "දහඅට", "දහනවය"];
+const SI_T = {2: ["විස්ස", "විසි"], 3: ["තිහ", "තිස්"], 4: ["හතළිහ", "හතළිස්"], 5: ["පනහ", "පනස්"], 6: ["හැට", "හැට"], 7: ["හැත්තෑව", "හැත්තෑ"], 8: ["අසූව", "අසූ"], 9: ["අනූව", "අනූ"]};
+const SI_H = ["", "එකසිය", "දෙසිය", "තුන්සිය", "හාරසිය", "පන්සිය", "හයසිය", "හත්සිය", "අටසිය", "නවසිය"];
+function siNum(n){            // 250 -> දෙසිය පනහ, 100 -> සියය
+  n = Math.max(0, Math.round(n)); if (!n) return "බිංදුව"; if (n >= 1000) return String(n);
+  const h = Math.floor(n / 100), r = n % 100, w = [];
+  if (h) w.push(r ? SI_H[h] : (h === 1 ? "සියය" : SI_H[h] + "ය"));
+  if (r) { if (r < 20) w.push(SI_U[r]); else { const t = Math.floor(r / 10), u = r % 10; w.push(u ? SI_T[t][1] + " " + SI_U[u] : SI_T[t][0]); } }
+  return w.join(" ");
+}
+const siK = n => { const w = siNum(n); return /සියය$/.test(w) ? w.replace(/සියය$/, "සීයක්") : w + "ක්"; };   // පහක්, සීයක්
+const siKin = n => siK(n).replace(/ක්$/, "කින්");                                                              // පනහකින්
+const siYi = n => { const w = siNum(n); return /සියය$/.test(w) ? w.replace(/සියය$/, "සීයයි") : w + "යි"; };      // තිහයි
+const SI_HR = ["දොළහ", "එක", "දෙක", "තුන", "හතර", "පහ", "හය", "හත", "අට", "නවය", "දහය", "එකොළහ"];
+function siClock(m, at){      // උදේ හයයි හතළිස් පහට, හවස හතරට
+  m = Math.round(m); const h = Math.floor(m / 60) % 24, mm = ((m % 60) + 60) % 60, hw = SI_HR[h % 12];
+  const part = h < 12 ? "උදේ" : h < 15 ? "දවල්" : h < 19 ? "හවස" : "රෑ";
+  return part + " " + (mm ? hw + "යි " + siNum(mm) + (at ? "ට" : "") : hw + (at ? "ට" : ""));
+}
+const JOKES_SI = {
+  sight: ["මුලින්ම පාර බලන්න, ඊට පස්සේ දර්ශනය.", "ෆොටෝ පස්සේ, මං ඉන්නම්.", "ඔව්, ඇත්තටම ඒ තරම්ම ලස්සනයි."],
+  stop: ["මටත් එන්න ආසයි, ඒත් මං වෙබ් අඩවියක් නේ.", "කකුල් ටිකක් දිගහරින්න.", "හෙමින් ඉන්න, හැබැයි ඕනෑවට වඩා නෙවෙයි."],
+  junction: ["මාව විශ්වාස කරන්න.", "සිතියම මං දෙපාරක් බැලුවා.", "මේක වැරදුණොත් කතාව දිගයි."]
+};
+const jSay = j => T(j.say, j.si ? j.si[0] : j.say), jShort = j => T(j.short, j.si ? j.si[1] : j.short);
+const pName = p => T(p.name, p.si ? p.si.n : p.name);
+let lastDL = null;
+function dlSay(w){
+  if (!SI()) return w.replace(/<small>/, ". ").replace(/<[^>]+>/g, "");
+  const d = lastDL; if (!d) return "";
+  if (d.k === "dl") return d.p.si && d.p.si.dl ? d.p.si.dl.replace("{eta}", siClock(d.eta, true)).replace("{dl}", siClock(hhmm(d.p.deadline), true)) : "";
+  return "මේ වේගෙන් ගියොත් " + pName(d.p) + "ට යන්නේ " + siClock(d.eta, true) + " විතර, හිරු බහින වෙලාවට ළඟයි. නැවතුමක් කෙටි කරන්න. අඳුරේ කඳු පාරවල යන්න එපා.";
+}
+
+/* Phone voices: Sinhala if installed (Google's Speech Recognition & Synthesis has one); otherwise eSpeak NG */
+let voicesAll = [];
+const siVoices = () => voicesAll.filter(v => /^si([-_]|$)/i.test(v.lang));
+function siVoice(){ if (S.set.voiceSi === "espeak") return null; const l = siVoices(); return l.find(v => v.name === S.set.voiceSi) || l[0] || null; }
+let esp = null, espP = null, espQ = [], espAudio = null, espBusy = false, espGen = 0;
+const ESP_FILES = {"phontab": "phontab", "phonindex": "phonindex", "phondata": "phondata", "intonations": "intonations", "si_dict": "si_dict", "lang/inc/si": "si", "voices/!v/f3": "f3"};
+function espLoad(){     // eSpeak NG (GPL-3.0), about 1.8 MB, fetched once and kept for offline use
+  if (espP) return espP;
+  espP = (async () => {
+    if (!window.EspeakNg) await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "espeak/espeak-ng.js"; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+    const ent = Object.entries(ESP_FILES);
+    const [wasm, ...bufs] = await Promise.all([fetch("espeak/espeak-ng.wasm").then(r => r.arrayBuffer()), ...ent.map(([, f]) => fetch("espeak/data/" + f).then(r => r.arrayBuffer()))]);
+    esp = {mod: await WebAssembly.compile(wasm), files: Object.fromEntries(ent.map(([k], i) => [k, new Uint8Array(bufs[i])]))};
+    return esp;
+  })();
+  espP.catch(() => { espP = null; });
+  return espP;
+}
+function espWav(text){
+  return new Promise((ok, bad) => {
+    const M = {arguments: ["-v", "si+f3", "-s", "140", "-p", "55", "-w", "/out.wav", text], espeakFiles: esp.files,
+      instantiateWasm: (imp, done) => { WebAssembly.instantiate(esp.mod, imp).then(i => done(i), bad); return {}; },
+      print: () => {}, printErr: () => {}, postRun: [() => { try { ok(M.FS.readFile("/out.wav")); } catch(e) { bad(e); } }]};
+    try { window.EspeakNg(M); } catch(e) { bad(e); }
+  });
+}
+function espStop(){ espGen++; espQ = []; espBusy = false; if (espAudio) { try { espAudio.pause(); } catch(e) {} espAudio = null; } }
+function espSpeak(text, urgent){ if (urgent || S.set.mode === "replay") espStop(); espQ.push(text); if (!espBusy) espNext(); }
+async function espNext(){
+  const text = espQ.shift(); if (!text) { espBusy = false; return; }
+  espBusy = true; const gen = espGen;
+  try {
+    await espLoad(); const wav = await espWav(text);
+    if (gen !== espGen || document.hidden) { espBusy = false; return; }
+    const url = URL.createObjectURL(new Blob([wav], {type: "audio/wav"})), a = new Audio(url);
+    espAudio = a; window.__espSaid = (window.__espSaid || 0) + 1;
+    a.onended = a.onerror = () => { URL.revokeObjectURL(url); if (espAudio === a) espAudio = null; if (gen === espGen) espNext(); };
+    await a.play();
+  } catch(e) { if (gen === espGen) { espAudio = null; setTimeout(espNext, 0); } }
+}
+
 /* ---------- Guide: voice, notifications, junction calls, reminders, Pocket mode ---------- */
 const JOKES = {
   sight: ["Eyes on the road first, view second.", "Photos later, I'll wait.", "Yes, it's as pretty as it sounds."],
@@ -744,17 +830,27 @@ const JOKES = {
   junction: ["Trust me on this one.", "Your future self says thanks.", "I checked the map twice."]
 };
 const hash = k => { let h = 7; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-function joke(kind, key){ return S.set.jokes && hash(key) % 3 === 0 ? " " + JOKES[kind][hash(key + "j") % JOKES[kind].length] : ""; }
+function joke(kind, key){ const J = SI() ? JOKES_SI : JOKES; return S.set.jokes && hash(key) % 3 === 0 ? " " + J[kind][hash(key + "j") % J[kind].length] : ""; }
 function once(key){ const mem = S.set.mode === "replay" ? replayMem : S.alerted, t = localDate(new Date()); if (mem[key] === t) return false; mem[key] = t; if (mem === S.alerted) save(); return true; }
 
 /* Voice: a woman's English voice when the phone has one; the picker in settings overrides */
 let voices = [], speechReady = false;
 const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|susan|zira|hazel|libby|sonia|natasha|aria|jenny|emma|amy|kate|veena|heera|neerja|-x-(sfg|tpf|tpc|gba|gbc|gbg|afa|aua|ahp|cxx)/i;
 function loadVoices(){
-  try { voices = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)); } catch(e) { voices = []; }
+  try { voicesAll = speechSynthesis.getVoices(); } catch(e) { voicesAll = []; }
+  voices = voicesAll.filter(v => /^en([-_]|$)/i.test(v.lang));
   const sel = $("voicePick"); if (!sel) return;
-  sel.innerHTML = '<option value="">Automatic: a woman\'s English voice if the phone has one</option>' + voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join("");
-  sel.value = voices.some(v => v.name === S.set.voiceName) ? S.set.voiceName : "";
+  if (SI()) {
+    const l = siVoices();
+    sel.innerHTML = '<option value="">Automatic: the phone\'s Sinhala voice, else eSpeak NG</option>' + l.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join("") + '<option value="espeak">eSpeak NG (free, open source, works offline)</option>';
+    sel.value = S.set.voiceSi === "espeak" || l.some(v => v.name === S.set.voiceSi) ? S.set.voiceSi : "";
+    $("siHint").textContent = l.length ? "This phone has a Sinhala voice, so it speaks with that." : "No Sinhala voice on this phone, so the free eSpeak NG voice speaks (it sounds robotic). For a natural voice: phone Settings, search Text-to-speech, open Speech Recognition & Synthesis from Google, install the Sinhala voice data, then reopen this page.";
+  } else {
+    sel.innerHTML = '<option value="">Automatic: a woman\'s English voice if the phone has one</option>' + voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+    sel.value = voices.some(v => v.name === S.set.voiceName) ? S.set.voiceName : "";
+    $("siHint").textContent = "";
+  }
+  $("langPick").value = SI() ? "si" : "en";
 }
 function theVoice(){
   if (S.set.voiceName) { const v = voices.find(x => x.name === S.set.voiceName); if (v) return v; }
@@ -764,14 +860,15 @@ function theVoice(){
 try { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; } catch(e) {}
 function speak(text, urgent){
   if (!S.set.voice || document.hidden || !text) return;
+  if (SI() && !siVoice()) { espSpeak(text, urgent); return; }
   try {
-    if (urgent || S.set.mode === "replay") speechSynthesis.cancel();
-    const v = theVoice();
+    if (urgent || S.set.mode === "replay") { speechSynthesis.cancel(); espStop(); }
+    const v = SI() ? siVoice() : theVoice();
     // One sentence at a time: some Android voices stop after about 15 seconds
     for (const part of String(text).match(/[^.!?]+[.!?]*/g) || [text]) {
       const u = new SpeechSynthesisUtterance(part.trim());
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB";
-      u.pitch = 1.1; u.rate = 1; speechSynthesis.speak(u);
+      u.pitch = SI() ? 1 : 1.1; u.rate = SI() ? 0.95 : 1; speechSynthesis.speak(u);
     }
   } catch(e) {}
 }
@@ -822,16 +919,16 @@ function checkJunctions(){
     if (!st.pre && !st.now && d <= 250 * k && d > 70 * k && appr) {
       st.pre = true;
       const m = Math.max(50, Math.round(d / 50) * 50);
-      announce("Junction in " + m + " m", "In " + m + " metres. " + j.say + (j.noCheck ? "" : joke("junction", j.id)), {urgent: true, card: j.say, jid: j.id});
+      announce(T("Junction in " + m + " m", "මීටර් " + m + " කින් හන්දියක්"), T("In " + m + " metres. ", "මීටර් " + siKin(m) + " ") + jSay(j) + (j.noCheck ? "" : joke("junction", j.id)), {urgent: true, card: j.say, jid: j.id});
     }
-    if (!st.now && d <= 60 * k && (appr || st.pre)) { st.now = true; if (!st.pre) announce("Junction", j.say, {urgent: true, card: j.say, jid: j.id}); else speak(j.short, true); }
+    if (!st.now && d <= 60 * k && (appr || st.pre)) { st.now = true; if (!st.pre) announce(T("Junction", "හන්දිය"), jSay(j), {urgent: true, card: j.say, jid: j.id}); else speak(jShort(j), true); }
     if (d < st.minD) st.minD = d;
     // Passed it: came within 80 m and now moving away. Check which road we took.
     if ((st.pre || st.now) && st.minD < 80 && d > st.minD + 30) {
       if (!j.noCheck && j.alts && j.alts.length && !st.checked && d >= 60 && d <= 400) {
         st.checked = true;
         const b = brg(j.xy, pos.xy), dOut = Math.abs(rel(b - j.out)), dAlt = Math.min(...j.alts.map(a => Math.abs(rel(b - a))));
-        if (dAlt + 15 < dOut && dOut > 40) announce("Wrong road?", "Hmm, I think we missed that junction. The way was: " + j.short.replace(/\.$/, "").toLowerCase() + ". When it's safe, turn around." + (S.set.jokes ? " I won't tell anyone." : ""), {urgent: true, warn: true, card: "Missed it? " + j.short + " was the way. Turn around when it's safe."});
+        if (dAlt + 15 < dOut && dOut > 40) announce(T("Wrong road?", "පාර වැරදුණාද?"), T("Hmm, I think we missed that junction. The way was: " + j.short.replace(/\.$/, "").toLowerCase() + ". When it's safe, turn around." + (S.set.jokes ? " I won't tell anyone." : ""), "අපොයි, ඒ හන්දියේදී පාර වැරදුණා වගේ. හරි පාර: " + jShort(j) + " ආරක්ෂිත තැනකින් හරවගෙන ආපහු එන්න." + (S.set.jokes ? " මං කාටවත් කියන්නේ නෑ." : "")), {urgent: true, warn: true, card: "Missed it? " + j.short + " was the way. Turn around when it's safe."});
       }
       if (d > 400 || st.checked || j.noCheck) st.done = true;
     }
@@ -876,10 +973,12 @@ function checkFatigue(day){
   f.m = 0; if (f !== fatR) save();
   const s = where.s, ns = nextStop(day, s), soon = ns && (ns.stay || 0) >= 10 ? Math.round(minutes(day, s, ns.s, S.set.speed)) : 99;
   let t;
-  if (day.fatigue) t = day.fatigue;
-  else if (soon <= 10) t = "That's 50 minutes on the move. Your break is coming up at " + ns.name + ", about " + Math.max(1, soon) + " minutes away. Take it there.";
-  else t = "That's 50 minutes on the move. Time for a fatigue break: pull over somewhere safe, stretch, and drink some water. Five minutes does it." + (S.set.jokes ? " Your back will thank you." : "");
-  announce("Fatigue break", t, {card: soon <= 10 && !day.fatigue ? "Break at " + ns.name + ", about " + Math.max(1, soon) + " min away" : "50 min on the move. Pull over safely for 5 minutes."});
+  if (day.fatigue) t = T(day.fatigue, day.si.fatigue || day.fatigue);
+  else if (soon <= 10) t = T("That's 50 minutes on the move. Your break is coming up at " + ns.name + ", about " + Math.max(1, soon) + " minutes away. Take it there.",
+                             "විනාඩි පනහක් නොනැවතී ආවා. ඊළඟ නැවතුම " + pName(ns) + ", තව විනාඩි " + siK(Math.max(1, soon)) + " විතර. විවේකය එතනදී ගන්න.");
+  else t = T("That's 50 minutes on the move. Time for a fatigue break: pull over somewhere safe, stretch, and drink some water. Five minutes does it." + (S.set.jokes ? " Your back will thank you." : ""),
+             "විනාඩි පනහක් නොනැවතී ආවා. ආරක්ෂිත තැනක නවත්තලා, ඇඟ දිගහැරලා, වතුර ටිකක් බොන්න. විනාඩි පහක් ඇති." + (S.set.jokes ? " ඔයාගේ කොන්ද ස්තූති කරයි." : ""));
+  announce(T("Fatigue break", "විවේක වෙලාව"), t, {card: soon <= 10 && !day.fatigue ? "Break at " + ns.name + ", about " + Math.max(1, soon) + " min away" : "50 min on the move. Pull over safely for 5 minutes."});
 }
 function checkReminders(){
   if (!where || !pos) return;
@@ -890,20 +989,20 @@ function checkReminders(){
   if (!live || isArrived()) return;
   for (const p of stops) if (p.leaveBy && dist(pos.xy, p.xy) < 0.6) {
     const t = hhmm(p.leaveBy);
-    if (n >= t - 10 && n < t && once("lb10" + p.id)) announce("Leave in 10 min", "Ten minutes to " + clock(t) + ". Start wrapping up at " + p.name + "." + (S.set.jokes ? " The road won't wait, and neither will I." : ""));
-    if (n >= t && n < t + 30 && once("lb0" + p.id)) announce("Time to go", "It's " + clock(t) + ". Time to go.", {urgent: true});
+    if (n >= t - 10 && n < t && once("lb10" + p.id)) announce(T("Leave in 10 min", "තව විනාඩි 10යි"), T("Ten minutes to " + clock(t) + ". Start wrapping up at " + p.name + "." + (S.set.jokes ? " The road won't wait, and neither will I." : ""), siClock(t, true) + " තව විනාඩි දහයයි. මෙතන වැඩ ඉවර කරලා යන්න ලෑස්ති වෙන්න." + (S.set.jokes ? " පාර අපි එනකම් බලන් ඉන්නේ නෑ, මමත් නෑ." : "")));
+    if (n >= t && n < t + 30 && once("lb0" + p.id)) announce(T("Time to go", "යන්න වෙලාව"), T("It's " + clock(t) + ". Time to go.", "දැන් " + siClock(t) + " වුණා. යන්න වෙලාව හරි."), {urgent: true});
   }
   const w = deadlineWarn(day, s);
-  if (w && once("dl" + Math.floor(n / 30))) announce("Running late", w.replace(/<small>/, ". ").replace(/<[^>]+>/g, ""));
+  if (w && once("dl" + Math.floor(n / 30))) announce(T("Running late", "පරක්කු වෙන්න පුළුවන්"), dlSay(w));
   const toEnd = minutes(day, s, last.s, sp) + stops.filter(p => p.s > s + 0.15 && p !== last).reduce((a, p) => a + (p.stay || 0), 0);
-  if (day.endLine && toEnd <= 20 && toEnd > 4 && once("end20")) announce("Nearly there", day.endLine);
+  if (day.endLine && toEnd <= 20 && toEnd > 4 && once("end20")) announce(T("Nearly there", "ළඟටම ආවා"), T(day.endLine, day.si.end || day.endLine));
   const sun = hhmm(TRIP.sunset);
-  if (!day.noBreaks && n >= sun - 45 && n < sun && once("sunset")) announce("Sunset soon", "Sunset in about " + Math.round(sun - n) + " minutes, and we're still about " + Math.round(roadKm(day, s, last.s)) + " kilometres from " + last.name + ". Lights on, and no more detours.");
+  if (!day.noBreaks && n >= sun - 45 && n < sun && once("sunset")) announce(T("Sunset soon", "හිරු බහිනවා"), T("Sunset in about " + Math.round(sun - n) + " minutes, and we're still about " + Math.round(roadKm(day, s, last.s)) + " kilometres from " + last.name + ". Lights on, and no more detours.", "තව විනාඩි " + siKin(sun - n) + " හිරු බහිනවා. " + pName(last) + "ට තව කිලෝමීටර් " + siK(roadKm(day, s, last.s)) + " විතර තියෙනවා. ලයිට් දාගන්න, තවත් අතුරු ගමන් එපා."));
 }
 try { navigator.getBattery && navigator.getBattery().then(b => {
   const chk = () => { if (b.charging) return; const pct = Math.round(b.level * 100);
-    if (pct <= 15 && once("bat15")) announce("Battery " + pct + "%", "Battery's down to " + pct + " percent. Pocket mode helps, and so does a power bank.");
-    else if (pct <= 30 && pct > 15 && once("bat30")) announce("Battery " + pct + "%", "Battery's at " + pct + " percent. I'm fine, but plug in at the next stop if you can."); };
+    if (pct <= 15 && once("bat15")) announce(T("Battery ", "බැටරිය ") + pct + "%", T("Battery's down to " + pct + " percent. Pocket mode helps, and so does a power bank.", "බැටරිය සියයට " + siYi(pct) + ". කළු තිරයෙන් බැටරිය ඉතුරු වෙනවා, පවර් බැංකුවක් තියෙනවා නම් ගහගන්න."));
+    else if (pct <= 30 && pct > 15 && once("bat30")) announce(T("Battery ", "බැටරිය ") + pct + "%", T("Battery's at " + pct + " percent. I'm fine, but plug in at the next stop if you can.", "බැටරිය සියයට " + siYi(pct) + ". මට කමක් නෑ, ඒත් පුළුවන් නම් ඊළඟ නැවතුමේදී චාජ් කරගන්න.")); };
   b.addEventListener("levelchange", chk); chk(); }, () => {}); } catch(e) {}
 
 /* Back after the screen was off: say where we are */
@@ -912,8 +1011,9 @@ function catchUpLine(){
   const day = curDay(); if (!where) return;
   const ns = nextStop(day, where.s); if (!ns) return;
   const km = roadKm(day, where.s, ns.s), kmS = km < 1 ? Math.max(1, Math.round(km * 10)) * 100 + " metres" : Math.round(km) + " kilometres";
-  let t = "Welcome back. Next stop, " + ns.name + ", in about " + kmS + ".";
-  const ja = junctionAhead(); if (ja && ja.km < 3) t += " A tricky junction is coming up; I'll call it.";
+  let t = T("Welcome back. Next stop, " + ns.name + ", in about " + kmS + ".",
+            "ආපහු ආවා නේද. ඊළඟ නැවතුම " + pName(ns) + ", තව " + (km < 1 ? "මීටර් " + siK(Math.max(1, Math.round(km * 10)) * 100) : "කිලෝමීටර් " + siK(km)) + " විතර.");
+  const ja = junctionAhead(); if (ja && ja.km < 3) t += T(" A tricky junction is coming up; I'll call it.", " ළඟදීම අමාරු හන්දියක් එනවා, මං කියන්නම්.");
   speak(t);
 }
 
@@ -941,7 +1041,7 @@ function startRide(){
   if (!S.set.voice) { S.set.voice = true; save(); voiceLabel(); }
   const day = curDay();
   enterPocket();
-  if (once("brief" + day.n)) speak(day.brief); else speak("Pocket mode on. I'll speak up when something's coming.");
+  if (once("brief" + day.n)) speak(T(day.brief, day.si.brief || day.brief)); else speak(T("Pocket mode on. I'll speak up when something's coming.", "තිරය කළු කළා. මොනවා හරි ළඟට එද්දී මං කියන්නම්."));
   getFix(true);
 }
 $("pocket").addEventListener("pointerup", () => { const t = Date.now(); if (t - lastTap < 450) { lastTap = 0; peek(); } else lastTap = t; });
@@ -953,7 +1053,10 @@ function notifyLabel(){
   b.setAttribute("aria-pressed", !!S.set.notify); b.disabled = !ok;
 }
 function jokeLabel(){ const b = $("jokeBtn"); b.textContent = "Jokes: " + (S.set.jokes ? "on" : "off"); b.setAttribute("aria-pressed", !!S.set.jokes); }
-$("voicePick").addEventListener("change", e => { S.set.voiceName = e.target.value; save(); speak("Hi! This is how I'll sound on the ride.", true); });
+$("voicePick").addEventListener("change", e => { if (SI()) S.set.voiceSi = e.target.value; else S.set.voiceName = e.target.value; save(); speak(T("Hi! This is how I'll sound on the ride.", "ගමනේදී මං කතා කරන්නේ මේ විදියට."), true); });
+$("langPick").addEventListener("change", e => { S.set.lang = e.target.value; save(); loadVoices(); if (SI() && !siVoice()) espLoad(); speak(T("Instructions in English.", "මෙතැන් පටන් උපදෙස් සිංහලෙන්."), true); });
+// Warm up the free Sinhala voice (and keep it for offline use) when the phone has no Sinhala voice of its own
+setTimeout(() => { loadVoices(); if (SI() && !siVoice()) espLoad().catch(() => {}); }, 2500);
 
 /* ---------- Start ---------- */
 $("mode").value = S.set.mode; $("speed").value = S.set.speed; voiceLabel(); wakeLabel(); notifyLabel(); jokeLabel(); renderRideBox();
