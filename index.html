@@ -102,6 +102,15 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
 .spBtn{width:100%;min-height:58px;font-weight:700;font-size:19px;margin-top:12px;background:#5fd38a;color:#06210f;border-color:#5fd38a}
 .spBtn.on{background:var(--bg);color:#5fd38a}
 .spFix{display:flex;gap:8px;margin-top:8px}.spFix button{flex:1;min-height:40px;font-size:15px}
+#speedo{position:fixed;inset:0;background:#000;color:#e9efe9;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#speedo[hidden]{display:none}
+#spdNum{font-size:min(44vw,240px);font-weight:700;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#spdNum.stale{color:#556}
+#spdUnit{font-size:22px;color:#9aa;margin-top:4px}
+#spdStats{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:28px;font-size:18px;color:#cfd}
+#spdStats b{display:block;font-size:26px;color:#fff;font-variant-numeric:tabular-nums}
+#spdNote{font-size:14px;color:#889;margin-top:22px;max-width:420px;line-height:1.4}
+#spdClose{margin-top:26px;min-height:56px;min-width:220px;font-size:19px;font-weight:700}
 #pocket{position:fixed;inset:0;background:#000;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:0 24px;touch-action:manipulation;user-select:none}
 #pocket[hidden]{display:none}
 #pocketCard{position:absolute;left:14px;right:14px;top:18%;background:#111;border:3px solid var(--d1);border-radius:24px;padding:18px 20px 14px;color:#f4f4f4;font-family:inherit}
@@ -153,7 +162,7 @@ label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
     <div class="row"><select id="voicePick"></select><button id="voiceTest" style="flex:0 0 auto">Test</button></div>
     <div class="row" style="margin-top:12px"><button id="wakeBtn" aria-pressed="false">Keep screen on: off</button></div>
     <p class="small muted">Chrome stops GPS for a page once the screen is off, so start the ride in Pocket mode: the screen stays on but fully black, which costs very little on AMOLED phones. Each spoken instruction also appears as a large card on the black screen. Turn the brightness down. If you do switch the screen off, I catch you up as soon as you wake the phone.</p>
-    <p class="small muted">Version 21 Dec 2026, 16:10 · <a href="?fresh" style="color:var(--d1);font-weight:700">Reload the latest version</a> (keeps your expenses, budget and sharing)</p>
+    <p class="small muted">Version 22 Dec 2026, 11:40 · <a href="?fresh" style="color:var(--d1);font-weight:700">Reload the latest version</a> (keeps your expenses, budget and sharing)</p>
   </details>
 </section>
 
@@ -228,6 +237,12 @@ nav .wrap{display:flex;gap:8px;padding-block:8px}
 nav a{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
 nav a[aria-current=page]{background:var(--card);outline:1px solid var(--line)}
 </style>
+<div id="speedo" hidden role="dialog" aria-label="Speedometer">
+  <div id="spdNum" aria-live="off">–</div><div id="spdUnit">km/h</div>
+  <div id="spdStats"><div><b id="spdMax">0</b>max today</div><div><b id="spdAvg">0</b>avg moving</div><div><b id="spdKm">0.0</b>km measured</div></div>
+  <div id="spdNote"></div>
+  <button id="spdClose">Close speedometer</button>
+</div>
 <div id="pocket" hidden><div id="pocketCard" role="status" aria-live="polite" hidden></div><div id="pocketTxt"></div></div>
 <nav><div class="wrap"><a href="#ride">Ride</a><a href="#map">Map</a><a href="#money">Money</a></div></nav>
 
@@ -434,7 +449,7 @@ if (!["saver","live"].includes(S.set.mode)) S.set.mode = "saver";
 if (!S.set.guide) { S.set.guide = 1; S.set.voice = true; }
 S.set.jokes = true; delete S.set.notify; delete S.set.lang; delete S.set.voiceSi;   // jokes always on; no system notifications
 if (S.fat && S.fat.d !== (d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"))(new Date())) S.fat = null;   // spoken guide: voice on unless switched off   // Manual and train-clock modes are gone
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, share:S.share, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour, fat:S.fat, spare:S.spare})); } catch(e) {} }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({budget:S.budget, exp:S.exp, share:S.share, set:S.set, alerted:S.alerted, dayPick:S.dayPick, dayPickDate:S.dayPickDate, explore:S.explore, detour:S.detour, fat:S.fat, spare:S.spare, spd:S.spd})); } catch(e) {} }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -489,6 +504,7 @@ function endReady(day){
 function scheduleGps(){
   clearTimeout(gpsTimer); nextAt = 0;
   setWake();
+  if (speedo && !document.hidden && !geoState) { startWatch(); gpsText(); return; }
   if (document.hidden || geoState || isArrived()) { stopWatch(); gpsText(); return; }
   // Near a tricky junction (or in live mode): follow GPS continuously until it's behind us
   const ja = junctionAhead();
@@ -535,7 +551,8 @@ function onFix(p){
   // The browser may hand back a remembered fix: keep its real age
   const age = Date.now() - p.timestamp;
   setPos(P(p.coords.latitude, p.coords.longitude), p.coords.accuracy, "gps", {heading: p.coords.heading, speed: p.coords.speed, t: age > 0 && age < 30000 ? p.timestamp : Date.now()});
-  scheduleGps();
+  if (speedo && age < 5000) spdFix(p);
+  if (!speedo) scheduleGps();
 }
 const HELP = {
   denied: ["Location is blocked for this page", "In Chrome, tap the icon to the left of the web address, then Permissions, Location, Allow. Check that Location is on in your phone's quick settings too. Then tap Try again."],
@@ -567,11 +584,56 @@ function gpsText(){
   if (where && where.d > 1 && m !== "replay") t += " · " + kmTxt(where.d) + " off route";
   $("gpsText").textContent = t;
 }
+/* ---------- Speedometer (opt-in) ----------
+   Needs GPS every second and the screen on, so it only runs while it's open.
+   Speed comes from the GPS chip; if the phone doesn't give one, from the distance between fixes. */
+let speedo = false, spdLast = null, spdHist = [], spdT = null, battPct = null;
+function spdDay(){ const t = localDate(new Date()); if (!S.spd || S.spd.d !== t) S.spd = {d: t, max: 0, km: 0, ms: 0}; return S.spd; }
+function openSpeedo(){
+  speedo = true; spdLast = null; spdHist = []; $("speedo").hidden = false;
+  speechReady = true; startWatch(); setWake(); drawSpeedo(null);
+  clearInterval(spdT); spdT = setInterval(() => drawSpeedo(null), 2000);
+}
+function closeSpeedo(){
+  speedo = false; $("speedo").hidden = true; clearInterval(spdT); spdT = null; save();
+  scheduleGps();   // back to the battery-saving GPS plan
+}
+function spdFix(p){
+  if (!speedo) return;
+  const now = p.timestamp || Date.now(), xy = P(p.coords.latitude, p.coords.longitude), acc = p.coords.accuracy || 99;
+  let v = (p.coords.speed != null && p.coords.speed >= 0) ? p.coords.speed * 3.6 : null;
+  if (spdLast && acc < 40) {
+    const dt = (now - spdLast.t) / 1000, dk = dist(spdLast.xy, xy);
+    if (dt > 0.5 && dt < 10) {
+      if (v == null) v = dk / dt * 3600;
+      const D = spdDay();
+      if (v >= 3 && v < 160) { D.km += dk; D.ms += dt * 1000; }   // counts only while it's open and we're moving
+    }
+  }
+  spdLast = {t: now, xy};
+  if (v != null && acc < 40) { spdHist.push(v); if (spdHist.length > 3) spdHist.shift(); }
+  const sm = spdHist.length ? spdHist.reduce((a, b) => a + b, 0) / spdHist.length : null;
+  if (sm != null && sm < 160) { const D = spdDay(); if (sm > D.max && acc < 25) D.max = sm; }
+  drawSpeedo(sm, acc);
+}
+function drawSpeedo(v, acc){
+  if (!speedo) return;
+  const el = $("spdNum"), stale = !spdLast || Date.now() - spdLast.t > 6000;
+  if (v != null) el.textContent = v < 3 ? "0" : String(Math.round(v));
+  else if (stale) el.textContent = "–";
+  el.classList.toggle("stale", stale);
+  const D = spdDay();
+  $("spdMax").textContent = Math.round(D.max);
+  $("spdAvg").textContent = D.ms > 60000 ? Math.round(D.km / (D.ms / 3600000)) : 0;
+  $("spdKm").textContent = D.km.toFixed(1);
+  $("spdNote").textContent = (stale ? "Waiting for GPS… " : acc ? "GPS ±" + Math.round(acc) + " m. " : "") +
+    (battPct != null ? "Battery " + battPct + "%. " : "") + "GPS every second and the screen on, so close this when you don't need it. Voice calls keep working.";
+}
 /* Optional: keep the screen awake during the ride; released at the last stop */
 let wakeLock = null, wakeBusy = false;
 async function setWake(){
   if (!("wakeLock" in navigator)) return;
-  const want = (S.set.wake || pocket) && !document.hidden && !isArrived();
+  const want = speedo || ((S.set.wake || pocket) && !document.hidden && !isArrived());
   try {
     if (want && !wakeLock && !wakeBusy) { wakeBusy = true; wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
     else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
@@ -965,6 +1027,8 @@ document.addEventListener("click", e => {
   else if (b.id === "voiceSw") { S.set.voice = !S.set.voice; save(); voiceLabel(); if (S.set.voice) speak("Voice on.", true); else try { speechSynthesis.cancel(); } catch(err) {} }
   else if (b.id === "voiceTest") { speak("Hi! I'll call out junctions, waterfalls and the odd bad joke. In 200 metres, keep right.", true); }
   else if (b.id === "rideBtn") startRide();
+  else if (b.id === "spdOpen") openSpeedo();
+  else if (b.id === "spdClose") closeSpeedo();
   else if (b.id === "spGo") { speechReady = true; if (spSt(curDay()).run) spStop(); else spStart(); }
   else if (b.id === "spMinus" || b.id === "spPlus") { const st = spSt(curDay()); st.used = Math.max(0, st.used + (b.id === "spPlus" ? 5 : -5) * 60000); save(); renderSpare(); }
   else if (b.id === "spReset") { if (confirm("Reset today's free-time clock to the full " + hmTxt(curDay().spare.green * 60000) + " plus the spare hour?")) { S.spare[curDay().date] = {used: 0, run: null, said: {}}; save(); renderSpare(); } }
@@ -1214,7 +1278,7 @@ function checkReminders(){
   if (!day.noBreaks && n >= sun - 45 && n < sun && once("sunset")) announce("Sunset soon", "Sunset in about " + Math.round(sun - n) + " minutes, and we're still about " + Math.round(roadKm(day, s, last.s)) + " kilometres from " + last.name + ". Lights on, and no more detours.", {kind: "warn", icon: "warn"});
 }
 try { navigator.getBattery && navigator.getBattery().then(b => {
-  const chk = () => { if (b.charging) return; const pct = Math.round(b.level * 100);
+  const chk = () => { battPct = Math.round(b.level * 100); if (b.charging) return; const pct = Math.round(b.level * 100);
     if (pct <= 15 && once("bat15")) announce("Battery " + pct + "%", "Battery's down to " + pct + " percent. Pocket mode helps, and so does a power bank.");
     else if (pct <= 30 && pct > 15 && once("bat30")) announce("Battery " + pct + "%", "Battery's at " + pct + " percent. I'm fine, but plug in at the next stop if you can."); };
   b.addEventListener("levelchange", chk); chk(); }, () => {}); } catch(e) {}
@@ -1234,7 +1298,7 @@ function catchUpLine(){
 let pocket = false, peeking = false, peekTimer = null, lastTap = 0;
 function renderRideBox(){
   $("rideBox").innerHTML = !pocket
-    ? `<button id="rideBtn" class="cta">Start ride · Pocket mode</button><p class="small muted" style="margin:6px 0 0">Black screen, voice on, GPS only when something is close. Double-tap the black screen to peek.</p>`
+    ? `<button id="rideBtn" class="cta">Start ride · Pocket mode</button><p class="small muted" style="margin:6px 0 0">Black screen, voice on, GPS only when something is close. Double-tap the black screen to peek.</p><button id="spdOpen" style="width:100%;margin-top:10px">Speedometer · uses more battery</button>`
     : `<div class="row"><button id="blackBtn" class="cta">Back to black screen</button><button id="endRide">End Pocket mode</button></div><p class="small muted" style="margin:6px 0 0">Goes black again by itself in 20 seconds.</p>`;
 }
 function pocketText(){
